@@ -98,9 +98,9 @@ export const REPORTS_ANALYTICS_LISTS: ResourceListConfig[] = [
     ],
   },
   {
-    path: "/saas-admin/reports-analytics/tenant-usage",
-    title: "Tenant Usage Reports",
-    description: "Generated tenant usage analytics report jobs.",
+    path: "/saas-admin/reports-analytics/organization-usage",
+    title: "Organization Usage Reports",
+    description: "Generated organization usage analytics report jobs.",
     sectionLabel: SECTION,
     rowId: "runId",
     source: { kind: "api", useList: asQueryHook(useListReportRunsQuery) },

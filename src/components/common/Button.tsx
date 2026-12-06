@@ -13,14 +13,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<Variant, string> = {
   primary:
-    "bg-brand-600 text-white hover:bg-brand-700 focus-ring disabled:bg-brand-300",
+    "bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] hover:bg-[hsl(var(--primary))/0.9] focus-ring disabled:opacity-60 disabled:pointer-events-none",
   secondary:
-    "bg-slate-200 text-slate-800 hover:bg-slate-300 focus-ring disabled:opacity-60",
+    "bg-[hsl(var(--secondary))] text-[hsl(var(--secondary-foreground))] hover:bg-[hsl(var(--secondary))/0.9] focus-ring disabled:opacity-60 disabled:pointer-events-none",
   outline:
-    "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus-ring",
-  ghost: "text-slate-600 hover:bg-slate-100 focus-ring",
+    "border border-[hsl(var(--border))] bg-transparent text-[hsl(var(--foreground))] hover:bg-[hsl(var(--accent))] focus-ring disabled:opacity-60 disabled:pointer-events-none",
+  ghost:
+    "bg-transparent text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))] focus-ring disabled:opacity-60 disabled:pointer-events-none",
   danger:
-    "bg-red-600 text-white hover:bg-red-700 focus-ring disabled:bg-red-300",
+    "bg-[hsl(var(--destructive))] text-[hsl(var(--destructive-foreground))] hover:bg-[hsl(var(--destructive))/0.9] focus-ring disabled:opacity-60 disabled:pointer-events-none",
 };
 
 const sizeClasses: Record<Size, string> = {

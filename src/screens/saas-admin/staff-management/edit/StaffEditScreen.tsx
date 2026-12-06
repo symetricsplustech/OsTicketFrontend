@@ -89,6 +89,8 @@ export function StaffEditScreen() {
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
   const [initialRoleIds, setInitialRoleIds] = useState<string[]>([]);
   const [roleSearch, setRoleSearch] = useState("");
+  const [roleAssignmentReason, setRoleAssignmentReason] = useState("");
+  const [roleExpiryDate, setRoleExpiryDate] = useState("");
   const [errors, setErrors] = useState<
     Partial<Record<keyof StaffFormData, string>>
   >({});
@@ -168,6 +170,10 @@ export function StaffEditScreen() {
     event?.preventDefault();
     setSubmitError(null);
     if (!staffId || !validate()) return;
+    if (rolesDirty && !roleAssignmentReason.trim()) {
+      setSubmitError("Enter a reason for changing this staff member's roles.");
+      return;
+    }
     try {
       if (profileDirty) {
         await updateStaff({
@@ -186,7 +192,13 @@ export function StaffEditScreen() {
       if (rolesDirty) {
         await setStaffRoles({
           staffId,
-          body: { roleIds: selectedRoleIds },
+          body: {
+            roleIds: selectedRoleIds,
+            reason: roleAssignmentReason.trim(),
+            expiresAt: roleExpiryDate
+              ? `${roleExpiryDate}T00:00:00.000Z`
+              : undefined,
+          },
         }).unwrap();
       }
       toast.success("Staff member updated.");
@@ -413,6 +425,35 @@ export function StaffEditScreen() {
           description={`${selectedRoles.length} role${selectedRoles.length === 1 ? "" : "s"} selected · ${totalPermissions} permission${totalPermissions === 1 ? "" : "s"} granted`}
           actions={<Shield className="h-5 w-5 text-slate-400" />}
         >
+          <div className="mb-5 grid gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+            <Field
+              label="Expiry date for newly added roles"
+              htmlFor="role-expiry-date"
+            >
+              <Input
+                id="role-expiry-date"
+                type="date"
+                value={roleExpiryDate}
+                onChange={(event) => setRoleExpiryDate(event.target.value)}
+              />
+            </Field>
+            <Field
+              label="Reason for role changes"
+              htmlFor="role-assignment-reason"
+              required={rolesDirty}
+            >
+              <Input
+                id="role-assignment-reason"
+                value={roleAssignmentReason}
+                onChange={(event) => setRoleAssignmentReason(event.target.value)}
+                maxLength={500}
+                placeholder="Business justification"
+              />
+            </Field>
+            <p className="text-xs text-slate-500 sm:col-span-2">
+              Expiry applies only to newly added roles. Expired assignments do not grant permissions.
+            </p>
+          </div>
           <div className="grid gap-6 lg:grid-cols-2">
             <div>
               <h4 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">

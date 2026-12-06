@@ -22,7 +22,7 @@ const mePayload = {
     emailVerifiedAt: "2026-01-01T00:00:00.000Z",
     lastLoginAt: null,
     jobTitle: "Organization Administrator",
-    userType: "TENANT_USER",
+    userType: "ORGANIZATION_USER",
     createdAt: "2026-01-01T00:00:00.000Z",
   },
   roles: ["org-admin"],
@@ -56,7 +56,7 @@ function seedSession(overrides: {
         email: "admin@acmetech.io",
         role: overrides.role,
         roles: overrides.roles,
-        userType: "TENANT_USER",
+        userType: "ORGANIZATION_USER",
         status: "ACTIVE",
       },
       role: overrides.role,
@@ -83,7 +83,9 @@ describe("useSessionRefresh", () => {
 
   it("re-syncs stale roles and permissions from /auth/me", async () => {
     seedSession({ roles: ["member"], permissions: ["users.read"], name: "Ava Mehta", role: "member" });
-    meQueryMock.mockReturnValue({ data: { success: true, data: mePayload } } as never);
+    meQueryMock.mockReturnValue({
+      currentData: { success: true, data: mePayload },
+    } as never);
 
     renderHook(() => useSessionRefresh(), { wrapper });
 
@@ -100,8 +102,34 @@ describe("useSessionRefresh", () => {
 
     renderHook(() => useSessionRefresh(), { wrapper });
 
-    expect(meQueryMock).toHaveBeenCalledWith(undefined, { skip: true });
+    expect(meQueryMock).toHaveBeenCalledWith(
+      { userId: "", organizationId: null },
+      {
+        skip: true,
+        refetchOnMountOrArgChange: true,
+        refetchOnFocus: true,
+        refetchOnReconnect: true,
+      },
+    );
     expect(store.getState().auth.token).toBeNull();
+  });
+
+  it("does not apply cached me data while the current organization request is pending", () => {
+    seedSession({
+      roles: ["member"],
+      permissions: ["requests.read"],
+      name: "Ava Mehta",
+      role: "member",
+    });
+    meQueryMock.mockReturnValue({
+      data: { success: true, data: mePayload },
+      currentData: undefined,
+    } as never);
+
+    renderHook(() => useSessionRefresh(), { wrapper });
+
+    expect(store.getState().auth.permissions).toEqual(["requests.read"]);
+    expect(store.getState().auth.roles).toEqual(["member"]);
   });
 
   it("leaves an already-fresh session unchanged", async () => {
@@ -111,7 +139,9 @@ describe("useSessionRefresh", () => {
       name: "Ava Mehta",
       role: "org-admin",
     });
-    meQueryMock.mockReturnValue({ data: { success: true, data: mePayload } } as never);
+    meQueryMock.mockReturnValue({
+      currentData: { success: true, data: mePayload },
+    } as never);
 
     renderHook(() => useSessionRefresh(), { wrapper });
 

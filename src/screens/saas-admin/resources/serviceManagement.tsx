@@ -25,15 +25,16 @@ import {
   useCreateServiceTemplateMutation,
   usePublishServiceTemplateMutation,
   useListSlaCalendarsQuery,
+  useCreateSlaCalendarMutation,
 } from "@services/saasadmin";
 
-const SECTION = "Service Management";
+const SECTION = "Platform Service Catalog";
 
 export const SERVICE_MANAGEMENT_LISTS: ResourceListConfig[] = [
   {
     path: "/saas-admin/service-management/catalog",
     title: "Service Catalog",
-    description: "Global service catalog offered across tenants.",
+    description: "Global service catalog offered across organizations.",
     sectionLabel: SECTION,
     rowId: "serviceId",
     source: { kind: "api", useList: asQueryHook(useListServicesQuery) },
@@ -96,9 +97,31 @@ export const SERVICE_MANAGEMENT_LISTS: ResourceListConfig[] = [
         { key: "key", label: "Key", type: "text", required: true },
         { key: "name", label: "Name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
+        {
+          key: "categoryId",
+          label: "Category",
+          type: "select",
+          optionsSource: "service-categories",
+        },
+        { key: "icon", label: "Icon", type: "text" },
         { key: "owner", label: "Owner", type: "text" },
+        {
+          key: "metadata",
+          label: "Metadata",
+          type: "json",
+          jsonShape: "object",
+          allowEmptyJson: true,
+          help: "Optional JSON object.",
+          placeholder: '{"visibility":"all-organizations"}',
+        },
       ],
       useCreate: asMutationHook(useCreateServiceMutation),
+      buildBody: (values) => ({
+        ...values,
+        ...(typeof values.metadata === "string" && values.metadata.trim()
+          ? { metadata: JSON.parse(values.metadata) }
+          : {}),
+      }),
     },
     actions: [
       {
@@ -148,6 +171,12 @@ export const SERVICE_MANAGEMENT_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "name", label: "Name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
+        {
+          key: "parentId",
+          label: "Parent Category",
+          type: "select",
+          optionsSource: "service-categories",
+        },
         { key: "sortOrder", label: "Sort Order", type: "number" },
       ],
       useCreate: asMutationHook(useCreateServiceCategoryMutation),
@@ -202,8 +231,28 @@ export const SERVICE_MANAGEMENT_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "key", label: "Key", type: "text", required: true },
         { key: "name", label: "Name", type: "text", required: true },
+        { key: "description", label: "Description", type: "textarea" },
+        {
+          key: "serviceId",
+          label: "Service",
+          type: "select",
+          optionsSource: "services",
+        },
+        {
+          key: "definition",
+          label: "Template Definition (JSON)",
+          type: "json",
+          required: true,
+          placeholder: '{"fields":[]}',
+          jsonShape: "object",
+          help: "Provide a non-empty JSON object for the versioned template definition.",
+        },
       ],
       useCreate: asMutationHook(useCreateServiceTemplateMutation),
+      buildBody: (values) => ({
+        ...values,
+        definition: JSON.parse(String(values.definition)),
+      }),
     },
     actions: [
       {
@@ -249,6 +298,52 @@ export const SERVICE_MANAGEMENT_LISTS: ResourceListConfig[] = [
       textCol("isDefault", "Default"),
     ],
     searchable: (r) => `${r.name} ${r.timezone}`,
+    create: {
+      title: "Create Business Calendar",
+      fields: [
+        { key: "name", label: "Name", type: "text", required: true },
+        {
+          key: "timezone",
+          label: "Timezone",
+          type: "text",
+          defaultValue: "UTC",
+        },
+        {
+          key: "workingHours",
+          label: "Working Hours (JSON)",
+          type: "json",
+          jsonShape: "object",
+          allowEmptyJson: true,
+          required: true,
+          placeholder:
+            '{"MONDAY":[{"start":"09:00","end":"17:00"}],"TUESDAY":[{"start":"09:00","end":"17:00"}]}',
+          help: "Use weekday keys and 24-hour HH:MM start/end times.",
+        },
+        {
+          key: "holidays",
+          label: "Holidays (JSON)",
+          type: "json",
+          jsonShape: "array",
+          allowEmptyJson: true,
+          placeholder: '[{"date":"2026-01-01","name":"New Year"}]',
+          help: "Optional array of {date, name} objects.",
+        },
+        {
+          key: "isDefault",
+          label: "Default Calendar",
+          type: "boolean",
+          defaultValue: false,
+        },
+      ],
+      useCreate: asMutationHook(useCreateSlaCalendarMutation),
+      buildBody: (values) => ({
+        ...values,
+        workingHours: JSON.parse(String(values.workingHours)),
+        ...(typeof values.holidays === "string" && values.holidays.trim()
+          ? { holidays: JSON.parse(values.holidays) }
+          : {}),
+      }),
+    },
     stats: [
       {
         key: "total",

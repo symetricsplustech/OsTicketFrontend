@@ -7,7 +7,7 @@ import {
   type CustomerContact,
   type CustomerSite,
   type IncidentSummary,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import { ContactFormModal, SiteFormModal } from "./customerForms";
 import {
   EmptyState,
@@ -35,6 +35,23 @@ function formatDate(value: string | null | undefined): string {
 const thClass =
   "px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-400";
 const tdClass = "px-3 py-3 text-sm text-slate-600";
+
+function getInvitationEmailStatus(result: unknown): string | undefined {
+  if (typeof result !== "object" || result === null || !("data" in result)) {
+    return undefined;
+  }
+  const data = result.data;
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    !("invitationEmailStatus" in data)
+  ) {
+    return undefined;
+  }
+  return typeof data.invitationEmailStatus === "string"
+    ? data.invitationEmailStatus
+    : undefined;
+}
 
 export function CustomerContactsTable({
   contacts,
@@ -65,7 +82,13 @@ export function CustomerContactsTable({
   const runAction = async (action: () => Promise<unknown>) => {
     setActionError(null);
     try {
-      await action();
+      const result = await action();
+      const emailStatus = getInvitationEmailStatus(result);
+      if (emailStatus && emailStatus !== "SENT") {
+        setActionError(
+          `Portal access was configured, but the invitation email was ${emailStatus.toLowerCase()}.`,
+        );
+      }
     } catch (err) {
       setActionError(apiErrorMessage(err));
     }
@@ -134,7 +157,8 @@ export function CustomerContactsTable({
                         <Pencil className="h-3.5 w-3.5" /> Edit
                       </button>
                     ) : null}
-                    {canManagePortal && contact.portalStatus !== "ACTIVE" ? (
+                    {canManagePortal &&
+                    (contact.portalStatus !== "ACTIVE" || !contact.userId) ? (
                       <button
                         type="button"
                         className={buttonGhost}
@@ -151,6 +175,8 @@ export function CustomerContactsTable({
                         <Send className="h-3.5 w-3.5" />
                         {contact.portalStatus === "INVITED"
                           ? "Resend invite"
+                          : contact.portalStatus === "ACTIVE"
+                            ? "Repair portal access"
                           : "Invite to portal"}
                       </button>
                     ) : null}

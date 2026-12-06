@@ -12,6 +12,8 @@ import {
   useCreateItsmPriorityMutation,
   useListItsmStatusesQuery,
   useCreateItsmStatusMutation,
+  useListItsmCategoriesQuery,
+  useCreateItsmCategoryMutation,
 } from "@services/saasadmin";
 
 const SECTION = "Global ITSM Configuration";
@@ -34,15 +36,17 @@ function modulePanel(
       { key: "description", label: "Description", type: "textarea" },
       {
         key: "isEnabled",
-        label: "Enabled for tenants",
+        label: "Enabled for organizations",
         type: "boolean",
         help: "Globally enable or disable this ITSM module.",
       },
       {
         key: "defaultSettings",
         label: "Default Settings",
-        type: "textarea",
-        help: "JSON default settings applied to new tenants.",
+        type: "json",
+        jsonShape: "object",
+        allowEmptyJson: true,
+        help: "JSON default settings applied to new organizations.",
       },
     ],
     useGet: asQueryHook(() => useGetItsmModuleQuery(moduleKey)),
@@ -63,13 +67,9 @@ function modulePanel(
     buildBody: (values) => ({
       description: String(values.description ?? ""),
       isEnabled: Boolean(values.isEnabled),
-      defaultSettings: (() => {
-        try {
-          return JSON.parse(String(values.defaultSettings ?? "{}"));
-        } catch {
-          return {};
-        }
-      })(),
+      defaultSettings: String(values.defaultSettings ?? "").trim()
+        ? JSON.parse(String(values.defaultSettings))
+        : {},
     }),
   };
 }
@@ -107,6 +107,58 @@ export const ITSM_CONFIGURATION_PANELS: ConfigPanelConfig[] = [
 
 export const ITSM_CONFIGURATION_LISTS: ResourceListConfig[] = [
   {
+    path: "/saas-admin/itsm-configuration/classifications",
+    title: "Classification Categories",
+    description:
+      "Global and module-specific categories used to classify ITSM records.",
+    sectionLabel: SECTION,
+    rowId: "categoryId",
+    source: { kind: "api", useList: asQueryHook(useListItsmCategoriesQuery) },
+    columns: [
+      textCol("name", "Category"),
+      textCol("moduleKey", "Module"),
+      textCol("description", "Description"),
+      textCol("parent.name", "Parent"),
+      textCol("sortOrder", "Sort Order"),
+      textCol("isActive", "Active"),
+    ],
+    searchable: (r) => `${r.name} ${r.moduleKey} ${r.description}`,
+    create: {
+      title: "Create Classification Category",
+      fields: [
+        { key: "name", label: "Name", type: "text", required: true },
+        { key: "description", label: "Description", type: "textarea" },
+        {
+          key: "moduleKey",
+          label: "Module",
+          type: "text",
+          defaultValue: "global",
+        },
+        {
+          key: "parentId",
+          label: "Parent Category",
+          type: "select",
+          optionsSource: "itsm-categories",
+        },
+        {
+          key: "sortOrder",
+          label: "Sort Order",
+          type: "number",
+          defaultValue: 0,
+        },
+      ],
+      useCreate: asMutationHook(useCreateItsmCategoryMutation),
+    },
+    stats: [
+      {
+        key: "total",
+        label: "Categories",
+        compute: (rows) => rows.length,
+        icon: <Settings className="h-5 w-5" />,
+      },
+    ],
+  },
+  {
     path: "/saas-admin/itsm-configuration/priority-status",
     title: "Priority & Status Rules",
     description: "Global priority definitions applied across ITSM modules.",
@@ -133,10 +185,35 @@ export const ITSM_CONFIGURATION_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "key", label: "Key", type: "text", required: true },
         { key: "name", label: "Name", type: "text", required: true },
-        { key: "rank", label: "Rank", type: "number" },
+        {
+          key: "rank",
+          label: "Rank",
+          type: "number",
+          required: true,
+          placeholder: "1",
+        },
         { key: "color", label: "Color", type: "text" },
+        {
+          key: "isDefault",
+          label: "Default Priority",
+          type: "boolean",
+          defaultValue: false,
+        },
+        {
+          key: "settings",
+          label: "Settings (JSON)",
+          type: "json",
+          jsonShape: "object",
+          allowEmptyJson: true,
+        },
       ],
       useCreate: asMutationHook(useCreateItsmPriorityMutation),
+      buildBody: (values) => ({
+        ...values,
+        ...(typeof values.settings === "string" && values.settings.trim()
+          ? { settings: JSON.parse(values.settings) }
+          : {}),
+      }),
     },
     stats: [
       {
@@ -182,9 +259,37 @@ export const ITSM_CONFIGURATION_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "key", label: "Key", type: "text", required: true },
         { key: "name", label: "Name", type: "text", required: true },
-        { key: "moduleKey", label: "Module", type: "text" },
-        { key: "category", label: "Category", type: "text" },
+        {
+          key: "moduleKey",
+          label: "Module",
+          type: "text",
+          defaultValue: "global",
+        },
+        {
+          key: "category",
+          label: "Category",
+          type: "select",
+          required: true,
+          options: [
+            { value: "OPEN", label: "Open" },
+            { value: "PENDING", label: "Pending" },
+            { value: "RESOLVED", label: "Resolved" },
+            { value: "CLOSED", label: "Closed" },
+          ],
+        },
         { key: "color", label: "Color", type: "text" },
+        {
+          key: "sortOrder",
+          label: "Sort Order",
+          type: "number",
+          defaultValue: 0,
+        },
+        {
+          key: "isDefault",
+          label: "Default Status",
+          type: "boolean",
+          defaultValue: false,
+        },
       ],
       useCreate: asMutationHook(useCreateItsmStatusMutation),
     },

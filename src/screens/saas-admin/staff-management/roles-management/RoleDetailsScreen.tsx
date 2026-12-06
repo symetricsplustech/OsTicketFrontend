@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { Edit, Key, Users, Trash2, Shield } from "lucide-react";
+import {
+  Edit,
+  Key,
+  Users,
+  Trash2,
+  Shield,
+  History,
+  Copy,
+} from "lucide-react";
 import { SaasAdminScreen } from "@/screens/saas-admin/components/SaasAdminScreen";
 import { Button, ErrorState } from "@components/common/ui";
 import {
@@ -14,9 +22,12 @@ import {
   useGetRoleQuery,
   useGetRolePermissionsQuery,
   useGetRoleMembersQuery,
+  useCreateRoleMutation,
   useDeleteRoleMutation,
+  useAuditResourceHistoryQuery,
 } from "@services/saasadmin";
 import type { ApiRecord } from "@services/saasadmin";
+import { useCan } from "@services/authorization/permissions";
 
 const BREADCRUMBS = [
   { label: "SaaS Admin" },
@@ -32,10 +43,20 @@ function fmt(value: unknown): string {
 export function RoleDetailsScreen() {
   const { roleId } = useParams<{ roleId: string }>();
   const navigate = useNavigate();
+  const canManageRoles = useCan("admin.roles.manage");
+  const canReadAudit = useCan("admin.audit.read");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const roleQuery = useGetRoleQuery(roleId ?? "", { skip: !roleId });
+  const historyQuery = useAuditResourceHistoryQuery(
+    {
+      resourceType: "platform-role",
+      resourceId: roleId ?? "",
+      limit: 20,
+    },
+    { skip: !roleId || !canReadAudit },
+  );
   const permissionsQuery = useGetRolePermissionsQuery(roleId ?? "", {
     skip: !roleId,
   });
@@ -43,6 +64,7 @@ export function RoleDetailsScreen() {
     { roleId: roleId ?? "", limit: 100 },
     { skip: !roleId },
   );
+  const [createRole, { isLoading: duplicating }] = useCreateRoleMutation();
   const [deleteRole, { isLoading: deleting }] = useDeleteRoleMutation();
 
   const role = roleQuery.data?.data as ApiRecord | undefined;
@@ -65,6 +87,7 @@ export function RoleDetailsScreen() {
       assignedAt: row.assignedAt ? String(row.assignedAt) : "",
     }),
   );
+  const history = (historyQuery.data?.data ?? []) as ApiRecord[];
 
   const grouped = permissionItems.reduce<Record<string, ApiRecord[]>>(
     (acc, item) => {
@@ -116,6 +139,31 @@ export function RoleDetailsScreen() {
     } catch (err) {
       setError(apiErrorMessage(err));
       setConfirmDelete(false);
+    }
+  };
+
+  const handleDuplicate = async () => {
+    if (!roleId || permissionsQuery.isLoading || permissionsQuery.isError) {
+      return;
+    }
+    setError(null);
+    const rawPermissionCodes = permissionsPayload?.permissionCodes;
+    const permissionCodes = Array.isArray(rawPermissionCodes)
+      ? rawPermissionCodes.map(String)
+      : permissionItems.map((item) => String(item.code)).filter(Boolean);
+    const baseKey = String(role.key ?? "role")
+      .slice(0, 48)
+      .replace(/-+$/g, "");
+    try {
+      await createRole({
+        key: `${baseKey || "role"}-copy-${Date.now().toString(36)}`,
+        name: `${name.slice(0, 115)} copy`,
+        description: String(role.description ?? ""),
+        permissionCodes,
+      }).unwrap();
+      navigate("/saas-admin/staff-management/roles");
+    } catch (cause) {
+      setError(apiErrorMessage(cause));
     }
   };
 
@@ -172,17 +220,37 @@ export function RoleDetailsScreen() {
       breadcrumbs={BREADCRUMBS}
       actions={
         <div className="flex gap-2">
-          <Link to={`/saas-admin/staff-management/roles/edit/${roleId}`}>
-            <Button variant="outline">
-              <Edit className="h-4 w-4 mr-2" /> Edit
+          {canManageRoles && !isSystem ? (
+            <Button
+              variant="outline"
+              onClick={() => void handleDuplicate()}
+              loading={duplicating}
+              disabled={
+                permissionsQuery.isLoading ||
+                permissionsQuery.isError ||
+                duplicating
+              }
+            >
+              <Copy className="h-4 w-4 mr-2" /> Duplicate
             </Button>
-          </Link>
-          <Link to={`/saas-admin/staff-management/roles/edit/${roleId}`}>
-            <Button variant="outline">
-              <Key className="h-4 w-4 mr-2" /> Manage Permissions
-            </Button>
-          </Link>
-          {!isSystem && memberCount === 0 ? (
+          ) : null}
+          {canManageRoles && !isSystem ? (
+            <Link to={`/saas-admin/staff-management/roles/edit/${roleId}`}>
+              <Button variant="outline">
+                <Edit className="h-4 w-4 mr-2" /> Edit
+              </Button>
+            </Link>
+          ) : null}
+          {canManageRoles && !isSystem ? (
+            <Link
+              to={`/saas-admin/staff-management/permissions?roleId=${encodeURIComponent(roleId ?? "")}`}
+            >
+              <Button variant="outline">
+                <Key className="h-4 w-4 mr-2" /> Manage Permissions
+              </Button>
+            </Link>
+          ) : null}
+          {canManageRoles && !isSystem && memberCount === 0 ? (
             <Button
               variant="outline"
               className="text-red-600 hover:bg-red-50"
@@ -319,6 +387,48 @@ export function RoleDetailsScreen() {
           />
         )}
       </section>
+
+      {canReadAudit ? (
+        <section className="rounded-xl border border-slate-200 bg-white p-6">
+          <div className="mb-4 flex items-center gap-2">
+            <History className="h-5 w-5 text-slate-500" aria-hidden="true" />
+            <h3 className="text-lg font-semibold text-slate-900">
+              Role History
+            </h3>
+          </div>
+          {historyQuery.isError ? (
+            <ErrorState message="Could not load role history." />
+          ) : historyQuery.isLoading ? (
+            <p className="text-sm text-slate-500">Loading role history…</p>
+          ) : history.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              No audit events have been recorded for this role.
+            </p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {history.map((event) => {
+                const actor =
+                  (event.actor as ApiRecord | undefined)?.email ??
+                  event.actorEmail ??
+                  "System";
+                return (
+                  <li
+                    key={String(event.id)}
+                    className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                  >
+                    <span className="font-medium text-slate-800">
+                      {String(event.action ?? "Role changed")}
+                    </span>
+                    <span className="text-slate-500">
+                      {String(actor)} · {fmt(event.createdAt)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ) : null}
 
       <ConfirmDialog
         isOpen={confirmDelete}

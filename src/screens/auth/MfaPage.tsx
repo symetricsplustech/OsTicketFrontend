@@ -11,15 +11,14 @@ import {
   Button,
   ErrorState,
 } from "@components/common/ui";
-import { useAppDispatch, useAppSelector } from "@store/hooks";
-import { runMfaVerify, apiErrorMessage, selectAuth } from "@services/auth";
+import { useAppDispatch } from "@store/hooks";
+import { runMfaVerify, apiErrorMessage } from "@services/auth";
 import { postAuthDestination } from "@app/auth/postAuthDestination";
 import { clearMfaChallenge, getMfaChallenge } from "./mfaChallenge.ts";
 
 export function MfaPage() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const auth = useAppSelector(selectAuth);
   const challenge = getMfaChallenge();
   const [code, setCode] = useState("");
   const [recovery, setRecovery] = useState(false);
@@ -39,7 +38,7 @@ export function MfaPage() {
       clearMfaChallenge();
       toast.success("Two-factor verified.");
       navigate(
-        postAuthDestination(session.permissions, auth.selectedInstance?._id),
+        postAuthDestination(session.permissions, session.activeOrganizationId),
         { replace: true },
       );
     } catch (cause) {

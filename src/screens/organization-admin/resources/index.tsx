@@ -1,4 +1,4 @@
-import type { ResourceListConfig, ConfigPanelConfig } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig, ConfigPanelConfig } from "@components/common/resource/types";
 import { usersConfigs } from "./users";
 import { dashboardConfigs } from "./dashboard";
 import { myAccountConfigs, myAccountPanelConfigs } from "./myAccount";
@@ -21,8 +21,11 @@ import { notificationsConfigs } from "./notifications";
 import { reportsConfigs } from "./reports";
 import { securityConfigs } from "./security";
 import { settingsConfigs } from "./settings";
+import { requestsConfigs } from "./requests";
+import { assetsConfigs } from "./assets";
+import { majorIncidentsConfigs } from "./majorIncidents";
 
-export const TENANT_RESOURCE_LISTS: ResourceListConfig[] = [
+export const ORGANIZATION_RESOURCE_LISTS: ResourceListConfig[] = [
   ...dashboardConfigs,
   ...myAccountConfigs,
   ...orgSettingsConfigs,
@@ -45,10 +48,13 @@ export const TENANT_RESOURCE_LISTS: ResourceListConfig[] = [
   ...reportsConfigs,
   ...securityConfigs,
   ...settingsConfigs,
-];
+  ...requestsConfigs,
+  ...assetsConfigs,
+  ...majorIncidentsConfigs,
+].map((config) => ({ ...config, surfaceLabel: "Organization Admin" }));
 
-export const TENANT_RESOURCE_PANELS: ConfigPanelConfig[] = [
+export const ORGANIZATION_RESOURCE_PANELS: ConfigPanelConfig[] = [
   ...orgSettingsPanelConfigs,
   ...knowledgePanelConfigs,
   ...myAccountPanelConfigs,
-];
+].map((config) => ({ ...config, surfaceLabel: "Organization Admin" }));

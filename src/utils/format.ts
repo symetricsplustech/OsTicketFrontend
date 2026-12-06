@@ -46,3 +46,19 @@ export function plural(
 ): string {
   return `${value} ${value === 1 ? singular : (pluralForm ?? `${singular}s`)}`;
 }
+
+/**
+ * Parses JSON safely, returning `fallback` on invalid input instead of
+ * throwing during form submission.
+ */
+export function safeJsonParse<T>(
+  value: unknown,
+  fallback: T,
+): T {
+  if (value === undefined || value === null || value === "") return fallback;
+  try {
+    return JSON.parse(String(value)) as T;
+  } catch {
+    return fallback;
+  }
+}

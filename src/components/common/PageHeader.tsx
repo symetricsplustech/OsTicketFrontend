@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "@utils/cn";
 
 interface PageHeaderProps {
   title: ReactNode;
@@ -14,15 +15,21 @@ export function PageHeader({
   actions,
 }: PageHeaderProps) {
   return (
-    <div className="mb-5">
+    <div className="mb-6">
       {breadcrumbs ? (
-        <div className="mb-2 text-xs text-slate-500">{breadcrumbs}</div>
+        <div className="mb-2 flex items-center gap-1 text-xs text-[hsl(var(--muted-foreground))]">
+          {breadcrumbs}
+        </div>
       ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
+          <h1 className="text-xl font-semibold text-[hsl(var(--foreground))] tracking-tight">
+            {title}
+          </h1>
           {description ? (
-            <p className="mt-1 text-sm text-slate-500">{description}</p>
+            <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">
+              {description}
+            </p>
           ) : null}
         </div>
         {actions ? (

@@ -1,5 +1,5 @@
-import type { ResourceListConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig } from "@components/common/resource/types";
+import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useListDepartmentQuery,
   useListLocationQuery,
@@ -9,7 +9,7 @@ import {
   useCreateLocationMutation,
   useCreateCostCenterMutation,
   useCreateTeamMutation,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import { statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
@@ -27,7 +27,7 @@ const deptColumns: Column<any>[] = [
 
 const locColumns: Column<any>[] = [
   { key: "name", header: "Location", render: (row: any) => row.name },
-  { key: "address", header: "Address", render: (row: any) => row.address || "-" },
+  { key: "addressLine1", header: "Address", render: (row: any) => row.addressLine1 || "-" },
   { key: "timezone", header: "Timezone", render: (row: any) => row.timezone || "-" },
   statusColumn<any>("status"),
 ];
@@ -35,7 +35,7 @@ const locColumns: Column<any>[] = [
 const ccColumns: Column<any>[] = [
   { key: "code", header: "Code", render: (row: any) => row.code },
   { key: "name", header: "Cost Center", render: (row: any) => row.name },
-  { key: "owner", header: "Owner", render: (row: any) => row.owner?.displayName || "-" },
+  { key: "description", header: "Description", render: (row: any) => row.description || "-" },
   statusColumn<any>("status"),
 ];
 
@@ -52,6 +52,7 @@ export const structureConfigs: ResourceListConfig[] = [
     path: DEPT_PATH,
     title: "Departments",
     description: "Organizational departments and reporting lines",
+    readPermission: "departments.read",
     sectionLabel: "Organization & Users",
     rowId: "id",
     columns: deptColumns,
@@ -68,6 +69,7 @@ export const structureConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Department",
       description: "Create a new department.",
+      permission: "departments.manage",
       fields: [
         { key: "name", label: "Department name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
@@ -82,6 +84,7 @@ export const structureConfigs: ResourceListConfig[] = [
     path: LOC_PATH,
     title: "Locations",
     description: "Offices, sites and regional locations",
+    readPermission: "locations.read",
     sectionLabel: "Organization & Users",
     rowId: "id",
     columns: locColumns,
@@ -92,19 +95,24 @@ export const structureConfigs: ResourceListConfig[] = [
       extractRows: (p: any) => p?.data ?? [],
       extractTotal: (p: any) => p?.meta?.total,
     },
-    searchable: (row: any) => `${row.name} ${row.address || ""}`,
+    searchable: (row: any) => `${row.name} ${row.addressLine1 || ""}`,
     pageSize: 20,
     detailPath: (row: any) => `${LOC_PATH}/${row.id}`,
     create: {
       title: "Create Location",
       description: "Create a new location.",
+      permission: "locations.manage",
       fields: [
         { key: "name", label: "Location name", type: "text", required: true },
-        { key: "address", label: "Address", type: "textarea" },
+        { key: "code", label: "Code", type: "text" },
+        { key: "type", label: "Type", type: "text" },
+        { key: "addressLine1", label: "Address", type: "textarea" },
+        { key: "city", label: "City", type: "text" },
+        { key: "country", label: "Country", type: "text" },
         { key: "timezone", label: "Timezone", type: "text" },
       ],
       useCreate: asMutationHook(useCreateLocationMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, address: values.address, timezone: values.timezone }),
+      buildBody: (values: Record<string, unknown>) => ({ name: values.name, code: values.code, type: values.type, addressLine1: values.addressLine1, city: values.city, country: values.country, timezone: values.timezone }),
       successMessage: "Location created",
     },
   },
@@ -112,6 +120,7 @@ export const structureConfigs: ResourceListConfig[] = [
     path: CC_PATH,
     title: "Cost Centers",
     description: "Financial cost centers for budgeting",
+    readPermission: "cost_centers.read",
     sectionLabel: "Organization & Users",
     rowId: "id",
     columns: ccColumns,
@@ -128,13 +137,14 @@ export const structureConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Cost Center",
       description: "Create a new cost center.",
+      permission: "cost_centers.manage",
       fields: [
-        { key: "code", label: "Cost center code", type: "text", required: true },
+        { key: "code", label: "Cost center code", type: "text" },
         { key: "name", label: "Cost center name", type: "text", required: true },
-        { key: "ownerId", label: "Owner ID", type: "text" },
+        { key: "description", label: "Description", type: "textarea" },
       ],
       useCreate: asMutationHook(useCreateCostCenterMutation),
-      buildBody: (values: Record<string, unknown>) => ({ code: values.code, name: values.name, ownerId: values.ownerId }),
+      buildBody: (values: Record<string, unknown>) => ({ code: values.code, name: values.name, description: values.description }),
       successMessage: "Cost center created",
     },
   },
@@ -142,6 +152,7 @@ export const structureConfigs: ResourceListConfig[] = [
     path: TEAMS_PATH,
     title: "All Teams",
     description: "Support teams, assignment groups and on-call coverage",
+    readPermission: "teams.read",
     sectionLabel: "Teams & On-Call",
     rowId: "id",
     columns: teamColumns,
@@ -158,6 +169,7 @@ export const structureConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Team",
       description: "Create a new team.",
+      permission: "teams.manage",
       fields: [
         { key: "name", label: "Team name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },

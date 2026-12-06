@@ -1,10 +1,3 @@
-export interface ApiErrorBody {
-  success?: boolean;
-  message?: string;
-  error?: string;
-  [key: string]: unknown;
-}
-
 // ── Auth ────────────────────────────────────────────────────────────────
 
 export interface AuthUser {
@@ -29,13 +22,6 @@ export interface PortalLoginResponse {
   role?: string;
   permissions?: string[];
   moduleKeys?: string[];
-}
-
-export interface MeResponse {
-  success: boolean;
-  user: AuthUser;
-  permissions?: string[];
-  role?: string | null;
 }
 
 export interface MyInstance {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Search, Shield, X } from "lucide-react";
 import { SaasAdminScreen } from "@/screens/saas-admin/components/SaasAdminScreen";
-import { Button, ErrorState } from "@components/common/ui";
+import { Button, ErrorState, Field, Input } from "@components/common/ui";
 import { useUnsavedChanges } from "@hooks/useUnsavedChanges";
 import {
   useListStaffQuery,
@@ -10,16 +10,24 @@ import {
 } from "@services/saasadmin";
 import { apiErrorMessage } from "@services/http";
 import type { ApiRecord } from "@services/saasadmin";
+import { useCan } from "@services/authorization/permissions";
 
 interface StaffOption {
   id: string;
   name: string;
   email: string;
   roleIds: string[];
+  roleAssignments: Array<{
+    roleId: string;
+    expiresAt: string | null;
+    reason: string | null;
+    isActive: boolean;
+  }>;
 }
 
 interface RoleOption {
   id: string;
+  key: string;
   name: string;
   description: string;
 }
@@ -36,18 +44,32 @@ function mapStaff(row: ApiRecord): StaffOption {
     roleIds: Array.isArray(row.roleIds)
       ? (row.roleIds as unknown[]).map(String)
       : [],
+    roleAssignments: Array.isArray(row.roleAssignments)
+      ? row.roleAssignments.map((assignment) => {
+          const item = assignment as ApiRecord;
+          return {
+            roleId: String(item.roleId ?? ""),
+            expiresAt: typeof item.expiresAt === "string" ? item.expiresAt : null,
+            reason: typeof item.reason === "string" ? item.reason : null,
+            isActive: item.isActive === true,
+          };
+        })
+      : [],
   };
 }
 
 function mapRole(row: ApiRecord): RoleOption {
   return {
     id: String(row.id),
+    key: String(row.key ?? ""),
     name: String(row.name ?? row.key ?? "Untitled role"),
     description: typeof row.description === "string" ? row.description : "",
   };
 }
 
 export function RoleAssignmentScreen() {
+  const canManageStaff = useCan("admin.staff.manage");
+  const canAssignPrivilegedRole = useCan("admin.staff.privileged");
   const staffQuery = useListStaffQuery({ limit: 100 });
   const rolesQuery = useListRolesQuery({ limit: 100 });
   const [setStaffRoles, { isLoading: saving }] = useSetStaffRolesMutation();
@@ -65,6 +87,8 @@ export function RoleAssignmentScreen() {
   const [staffSearch, setStaffSearch] = useState("");
   const [roleSearch, setRoleSearch] = useState("");
   const [pendingRoleIds, setPendingRoleIds] = useState<string[]>([]);
+  const [expiresOn, setExpiresOn] = useState("");
+  const [assignmentReason, setAssignmentReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,7 +100,11 @@ export function RoleAssignmentScreen() {
   }, [staff, selectedStaffId]);
 
   useEffect(() => {
-    if (selectedStaff) setPendingRoleIds(selectedStaff.roleIds);
+    if (selectedStaff) {
+      setPendingRoleIds(selectedStaff.roleIds);
+      setExpiresOn("");
+      setAssignmentReason("");
+    }
   }, [selectedStaff]);
 
   const filteredStaff = staff.filter(
@@ -86,6 +114,18 @@ export function RoleAssignmentScreen() {
   );
 
   const currentRoles = roles.filter((role) => pendingRoleIds.includes(role.id));
+  const assignmentByRole = new Map(
+    selectedStaff?.roleAssignments.map((assignment) => [
+      assignment.roleId,
+      assignment,
+    ]) ?? [],
+  );
+  const expiredRoleIds = new Set(
+    selectedStaff?.roleAssignments
+      .filter((assignment) => !assignment.isActive)
+      .map((assignment) => assignment.roleId) ?? [],
+  );
+  const expiredRoles = roles.filter((role) => expiredRoleIds.has(role.id));
   const availableRoles = roles.filter(
     (role) =>
       !pendingRoleIds.includes(role.id) &&
@@ -112,13 +152,23 @@ export function RoleAssignmentScreen() {
   };
 
   const handleSave = async () => {
-    if (!selectedStaff) return;
+    if (!selectedStaff || !canManageStaff) return;
     setError(null);
     setMessage(null);
+    if (dirty && !assignmentReason.trim()) {
+      setError("Enter a reason for changing this staff member's roles.");
+      return;
+    }
     try {
       await setStaffRoles({
         staffId: selectedStaff.id,
-        body: { roleIds: pendingRoleIds },
+        body: {
+          roleIds: pendingRoleIds,
+          reason: assignmentReason.trim() || undefined,
+          expiresAt: expiresOn
+            ? `${expiresOn}T00:00:00.000Z`
+            : undefined,
+        },
       }).unwrap();
       setMessage("Role assignments saved.");
     } catch (err) {
@@ -152,7 +202,11 @@ export function RoleAssignmentScreen() {
         { label: "Role Assignment" },
       ]}
       actions={
-        <Button onClick={handleSave} loading={saving} disabled={!dirty}>
+        <Button
+          onClick={handleSave}
+          loading={saving}
+          disabled={!dirty || !canManageStaff}
+        >
           <Check className="h-4 w-4 mr-2" /> Save Assignments
         </Button>
       }
@@ -165,6 +219,39 @@ export function RoleAssignmentScreen() {
       {error ? (
         <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
+        </div>
+      ) : null}
+      {!canManageStaff ? (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          You have read-only access to staff role assignments.
+        </div>
+      ) : null}
+      {canManageStaff ? (
+        <div className="mb-6 grid gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2">
+          <Field label="Expiry date for newly added roles" htmlFor="role-expiry">
+            <Input
+              id="role-expiry"
+              type="date"
+              value={expiresOn}
+              onChange={(event) => setExpiresOn(event.target.value)}
+            />
+          </Field>
+          <Field
+            label="Reason for role changes"
+            htmlFor="role-assignment-reason"
+            required={dirty}
+          >
+            <Input
+              id="role-assignment-reason"
+              value={assignmentReason}
+              onChange={(event) => setAssignmentReason(event.target.value)}
+              placeholder="Business justification"
+              maxLength={500}
+            />
+          </Field>
+          <p className="text-xs text-slate-500 sm:col-span-2">
+            Expiry applies to newly added roles. Expired assignments remain visible but no longer grant permissions.
+          </p>
         </div>
       ) : null}
 
@@ -217,25 +304,59 @@ export function RoleAssignmentScreen() {
                 No roles assigned
               </p>
             ) : (
-              currentRoles.map((role) => (
-                <div
-                  key={role.id}
-                  className="flex items-center justify-between p-2 bg-slate-50 rounded"
-                >
-                  <span className="font-medium text-slate-900">
-                    {role.name}
-                  </span>
-                  <button
-                    onClick={() => removeRole(role.id)}
-                    className="text-red-600 hover:text-red-800"
-                    aria-label={`Remove ${role.name}`}
+              currentRoles.map((role) => {
+                const assignment = assignmentByRole.get(role.id);
+                return (
+                  <div
+                    key={role.id}
+                    className="flex items-center justify-between p-2 bg-slate-50 rounded"
                   >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              ))
+                    <div>
+                      <p className="font-medium text-slate-900">{role.name}</p>
+                      <p className="text-xs text-slate-500">
+                        {assignment?.expiresAt
+                          ? `Expires ${new Date(assignment.expiresAt).toLocaleDateString()}`
+                          : "No expiry"}
+                        {assignment?.reason ? ` · ${assignment.reason}` : ""}
+                      </p>
+                    </div>
+                    <button
+                      disabled={
+                        !canManageStaff ||
+                        (role.key === "platform-owner" &&
+                          !canAssignPrivilegedRole)
+                      }
+                      onClick={() => removeRole(role.id)}
+                      className="flex min-h-11 min-w-11 items-center justify-center text-red-600 hover:text-red-800"
+                      aria-label={`Remove ${role.name}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })
             )}
           </div>
+          {expiredRoles.length > 0 ? (
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <p className="mb-2 text-xs font-semibold uppercase text-amber-800">
+                Expired assignments
+              </p>
+              <ul className="space-y-2">
+                {expiredRoles.map((role) => {
+                  const assignment = assignmentByRole.get(role.id);
+                  return (
+                    <li key={role.id} className="text-sm text-amber-900">
+                      {role.name}
+                      {assignment?.expiresAt
+                        ? ` · expired ${new Date(assignment.expiresAt).toLocaleDateString()}`
+                        : ""}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
         </section>
 
         <section className="lg:col-span-1">
@@ -263,8 +384,12 @@ export function RoleAssignmentScreen() {
               availableRoles.map((role) => (
                 <button
                   key={role.id}
+                  disabled={
+                    !canManageStaff ||
+                    (role.key === "platform-owner" && !canAssignPrivilegedRole)
+                  }
                   onClick={() => addRole(role.id)}
-                  className="w-full text-left p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors"
+                  className="w-full text-left p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <p className="font-medium text-slate-900 flex items-center gap-2">
                     <Shield className="h-4 w-4 text-slate-400" />

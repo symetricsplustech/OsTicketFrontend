@@ -1,6 +1,7 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { AuthUser, MyInstance } from "@types";
 import { TokenStore } from "@services/auth/tokenStore";
+import { matchesGrant } from "@services/authorization/permissions";
 
 export interface SelectedInstance {
   _id: string;
@@ -48,16 +49,31 @@ const authSlice = createSlice({
         roles?: string[];
         permissions?: string[];
         moduleKeys?: string[];
+        instances?: MyInstance[];
+        selectedInstance?: SelectedInstance | null;
       }>,
     ) {
-      const { token, user, role, roles, permissions, moduleKeys } =
-        action.payload;
+      const {
+        token,
+        user,
+        role,
+        roles,
+        permissions,
+        moduleKeys,
+        instances,
+        selectedInstance,
+      } = action.payload;
       state.token = token;
       state.user = user;
       state.role = role ?? user.role ?? null;
       state.roles = roles ?? user.roles ?? [];
       state.permissions = permissions ?? [];
       state.moduleKeys = moduleKeys ?? [];
+      if (instances !== undefined) state.instances = instances;
+      if ("selectedInstance" in action.payload) {
+        state.selectedInstance = selectedInstance ?? null;
+        TokenStore.setInstance(state.selectedInstance);
+      }
       TokenStore.set(token);
       TokenStore.setUser(user);
       TokenStore.setRoles(state.roles);
@@ -69,18 +85,22 @@ const authSlice = createSlice({
         token: string;
         instance: SelectedInstance;
         role?: string | null;
-        permissions?: string[];
+        roles: string[];
+        permissions: string[];
         moduleKeys?: string[];
       }>,
     ) {
-      const { token, instance, role, permissions, moduleKeys } = action.payload;
+      const { token, instance, role, roles, permissions, moduleKeys } =
+        action.payload;
       state.token = token;
       state.selectedInstance = instance;
-      state.role = role ?? state.role;
-      state.permissions = permissions ?? state.permissions;
+      state.role = role ?? roles[0] ?? null;
+      state.roles = roles;
+      state.permissions = permissions;
       state.moduleKeys = moduleKeys ?? state.moduleKeys;
       TokenStore.set(token);
       TokenStore.setInstance(instance);
+      TokenStore.setRoles(state.roles);
       TokenStore.setPermissions(state.permissions);
     },
     instancesReceived(state, action: PayloadAction<MyInstance[]>) {
@@ -126,5 +146,4 @@ export const selectPermissions = (state: { auth: AuthState }) =>
   state.auth.permissions;
 export const selectRoles = (state: { auth: AuthState }) => state.auth.roles;
 export const selectCan = (permission: string) => (state: { auth: AuthState }) =>
-  state.auth.permissions.includes("*") ||
-  state.auth.permissions.includes(permission);
+  matchesGrant(state.auth.permissions, permission);

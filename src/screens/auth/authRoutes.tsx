@@ -3,17 +3,21 @@ import type { RouteObject } from "react-router-dom";
 import { AUTH_NAVIGATION } from "@/navigation/authNavigation";
 import { LoginPage } from "./LoginPage";
 import { RegisterPage } from "./RegisterPage";
+import { InstanceSelectorScreen } from "./InstanceSelectorScreen";
 import {
   ConfirmEmailPage,
   ForgotPasswordPage,
   ResetPasswordPage,
 } from "./AccountRecoveryPages";
 import { MfaPage } from "./MfaPage";
+import { VerifyEmailPage } from "./VerifyEmailPage";
 
 /** Screen name declared in `AUTH_NAVIGATION.screen` to its implementation. */
 const AUTH_SCREENS: Record<string, ComponentType> = {
   LoginPage,
   RegisterPage,
+  InstanceSelectorScreen,
+  VerifyEmailPage,
   ConfirmEmailPage,
   ForgotPasswordPage,
   ResetPasswordPage,

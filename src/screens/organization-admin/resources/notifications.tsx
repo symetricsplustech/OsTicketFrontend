@@ -1,12 +1,12 @@
-import type { ResourceListConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig } from "@components/common/resource/types";
+import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useListNotificationTemplateQuery,
   useListNotificationRuleQuery,
   useListNotificationLogsQuery,
   useCreateNotificationTemplateMutation,
   useCreateNotificationRuleMutation,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import { statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
@@ -43,6 +43,7 @@ export const notificationsConfigs: ResourceListConfig[] = [
     path: TEMPLATE_PATH,
     title: "Email Templates",
     description: "Notification templates for email, in-app and SMS",
+    readPermission: "notifications.read",
     sectionLabel: "Notifications",
     rowId: "id",
     columns: templateColumns,
@@ -80,15 +81,40 @@ export const notificationsConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Template",
       description: "Create a new notification template.",
+      permission: "notifications.manage",
       fields: [
         { key: "name", label: "Template name", type: "text", required: true },
         { key: "eventKey", label: "Event key", type: "text", required: true },
-        { key: "channel", label: "Channel", type: "text", required: true },
+        {
+          key: "channel",
+          label: "Channel",
+          type: "select",
+          options: [{ value: "EMAIL", label: "Email" }],
+          required: true,
+        },
         { key: "subject", label: "Subject", type: "text" },
-        { key: "body", label: "Body", type: "textarea" },
+        { key: "body", label: "Body", type: "textarea", required: true },
+        {
+          key: "format",
+          label: "Format",
+          type: "select",
+          options: [
+            { value: "TEXT", label: "Plain text" },
+            { value: "HTML", label: "HTML" },
+          ],
+          defaultValue: "TEXT",
+          required: true,
+        },
       ],
       useCreate: asMutationHook(useCreateNotificationTemplateMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, eventKey: values.eventKey, channel: values.channel, subject: values.subject, body: values.body }),
+      buildBody: (values: Record<string, unknown>) => ({
+        name: values.name,
+        eventKey: values.eventKey,
+        channel: values.channel,
+        subject: values.subject,
+        body: values.body,
+        format: values.format,
+      }),
       successMessage: "Template created",
     },
   },
@@ -96,6 +122,7 @@ export const notificationsConfigs: ResourceListConfig[] = [
     path: RULES_PATH,
     title: "Notification Rules",
     description: "Rules for when and how notifications are sent",
+    readPermission: "notifications.read",
     sectionLabel: "Notifications",
     rowId: "id",
     columns: rulesColumns,
@@ -123,14 +150,57 @@ export const notificationsConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Rule",
       description: "Create a new notification rule.",
+      permission: "notifications.manage",
       fields: [
         { key: "name", label: "Rule name", type: "text", required: true },
         { key: "eventKey", label: "Event key", type: "text", required: true },
-        { key: "templateId", label: "Template ID", type: "text", required: true },
-        { key: "channel", label: "Channel", type: "text", required: true },
+        {
+          key: "templateId",
+          label: "Email template",
+          type: "select",
+          optionsSource: "organization-notification-templates",
+          required: true,
+          help: "Choose an enabled email template for this rule.",
+        },
+        {
+          key: "channel",
+          label: "Channel",
+          type: "select",
+          options: [{ value: "EMAIL", label: "Email" }],
+          defaultValue: "EMAIL",
+          required: true,
+        },
+        {
+          key: "recipients",
+          label: "Recipients (JSON array of email addresses)",
+          type: "json",
+          jsonShape: "array",
+          required: true,
+          help: 'Example: [{"email":"agent@example.com"}]',
+        },
+        {
+          key: "conditions",
+          label: "Conditions (JSON object; values match event payload fields)",
+          type: "json",
+          jsonShape: "object",
+          allowEmptyJson: true,
+          defaultValue: "{}",
+        },
       ],
       useCreate: asMutationHook(useCreateNotificationRuleMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, eventKey: values.eventKey, templateId: values.templateId, channel: values.channel }),
+      buildBody: (values: Record<string, unknown>) => ({
+        name: values.name,
+        eventKey: values.eventKey,
+        templateId: values.templateId,
+        channel: values.channel,
+        recipients: JSON.parse(String(values.recipients)) as Record<
+          string,
+          unknown
+        >[],
+        conditions: values.conditions
+          ? (JSON.parse(String(values.conditions)) as Record<string, unknown>)
+          : {},
+      }),
       successMessage: "Rule created",
     },
   },
@@ -138,6 +208,7 @@ export const notificationsConfigs: ResourceListConfig[] = [
     path: LOGS_PATH,
     title: "Notification Delivery Logs",
     description: "Delivery history and failed notifications",
+    readPermission: "notifications.read",
     sectionLabel: "Notifications",
     rowId: "id",
     columns: logsColumns,
@@ -168,6 +239,7 @@ export const notificationsConfigs: ResourceListConfig[] = [
     path: "/organization/notifications-communications/failed-delivery-history",
     title: "Failed Delivery History",
     description: "Notification delivery attempts that failed",
+    readPermission: "notifications.read",
     sectionLabel: "Notifications",
     rowId: "id",
     columns: logsColumns,

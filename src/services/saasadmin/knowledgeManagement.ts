@@ -101,24 +101,24 @@ export const knowledgeManagementApi = saasadminApi.injectEndpoints({
       }),
       invalidatesTags: ["Knowledge"],
     }),
-    getTenantKnowledgeSettings: build.query<ApiSuccess<ApiRecord>, string>({
-      query: (tenantId) => ({
-        url: `/admin/knowledge-management/tenants/${encodeURIComponent(tenantId)}/settings`,
+    getOrganizationKnowledgeSettings: build.query<ApiSuccess<ApiRecord>, string>({
+      query: (organizationId) => ({
+        url: `/admin/knowledge-management/organizations/${encodeURIComponent(organizationId)}/settings`,
       }),
-      providesTags: (_r, _e, tenantId) => [{ type: "Knowledge", id: tenantId }],
+      providesTags: (_r, _e, organizationId) => [{ type: "Knowledge", id: organizationId }],
     }),
-    setTenantKnowledgeSettings: build.mutation<
+    setOrganizationKnowledgeSettings: build.mutation<
       ApiSuccess<ApiRecord>,
-      { tenantId: string; body: ApiRecord }
+      { organizationId: string; body: ApiRecord }
     >({
-      query: ({ tenantId, body }) => ({
-        url: `/admin/knowledge-management/tenants/${encodeURIComponent(tenantId)}/settings`,
+      query: ({ organizationId, body }) => ({
+        url: `/admin/knowledge-management/organizations/${encodeURIComponent(organizationId)}/settings`,
         method: "PATCH",
         body,
       }),
-      invalidatesTags: (_r, _e, { tenantId }) => [
+      invalidatesTags: (_r, _e, { organizationId }) => [
         "Knowledge",
-        { type: "Knowledge", id: tenantId },
+        { type: "Knowledge", id: organizationId },
       ],
     }),
   }),
@@ -137,6 +137,6 @@ export const {
   useListKnowledgeReviewRulesQuery,
   useCreateKnowledgeReviewRuleMutation,
   useUpdateKnowledgeReviewRuleMutation,
-  useGetTenantKnowledgeSettingsQuery,
-  useSetTenantKnowledgeSettingsMutation,
+  useGetOrganizationKnowledgeSettingsQuery,
+  useSetOrganizationKnowledgeSettingsMutation,
 } = knowledgeManagementApi;

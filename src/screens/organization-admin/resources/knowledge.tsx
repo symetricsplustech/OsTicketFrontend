@@ -1,5 +1,5 @@
-import type { ResourceListConfig, ConfigPanelConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig, ConfigPanelConfig } from "@components/common/resource/types";
+import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useListKnowledgeCategoryQuery,
   useListKnowledgeArticleQuery,
@@ -7,7 +7,10 @@ import {
   useCreateKnowledgeArticleMutation,
   useGetKnowledgeSettingsQuery,
   useUpdateKnowledgeSettingsMutation,
-} from "@services/tenantadmin";
+  useSubmitKnowledgeArticleMutation,
+  usePublishKnowledgeArticleMutation,
+  useArchiveKnowledgeArticleMutation,
+} from "@services/organizationadmin";
 import { statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
@@ -34,6 +37,7 @@ export const knowledgeConfigs: ResourceListConfig[] = [
     path: CAT_PATH,
     title: "Knowledge Categories",
     description: "Article categorization",
+    readPermission: "knowledge.read",
     sectionLabel: "Service Catalog & Knowledge",
     rowId: "id",
     columns: catColumns,
@@ -50,13 +54,14 @@ export const knowledgeConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Category",
       description: "Create a new knowledge category.",
+      permission: "knowledge.create",
       fields: [
         { key: "name", label: "Category name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
-        { key: "knowledgeBaseId", label: "Knowledge base ID", type: "text" },
+        { key: "parentId", label: "Parent category ID", type: "text" },
       ],
       useCreate: asMutationHook(useCreateKnowledgeCategoryMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, description: values.description, knowledgeBaseId: values.knowledgeBaseId }),
+      buildBody: (values: Record<string, unknown>) => ({ name: values.name, description: values.description, parentId: values.parentId }),
       successMessage: "Category created",
     },
   },
@@ -64,6 +69,7 @@ export const knowledgeConfigs: ResourceListConfig[] = [
     path: ARTICLES_PATH,
     title: "Knowledge Articles",
     description: "Published knowledge base articles",
+    readPermission: "knowledge.read",
     sectionLabel: "Service Catalog & Knowledge",
     rowId: "id",
     columns: articleColumns,
@@ -90,17 +96,47 @@ export const knowledgeConfigs: ResourceListConfig[] = [
     ],
     pageSize: 20,
     detailPath: (row: any) => `${ARTICLES_PATH}/${row.id}`,
+    actions: [
+      {
+        label: "Submit for Review",
+        permission: "knowledge.review",
+        useAction: asMutationHook(useSubmitKnowledgeArticleMutation),
+        buildArg: (row: any) => ({ id: row.id, body: {} }),
+        show: (row: any) => row.status === "DRAFT",
+        successMessage: "Article submitted for review",
+      },
+      {
+        label: "Publish",
+        permission: "knowledge.publish",
+        useAction: asMutationHook(usePublishKnowledgeArticleMutation),
+        buildArg: (row: any) => ({ id: row.id, body: {} }),
+        show: (row: any) => row.status === "IN_REVIEW",
+        successMessage: "Article published",
+      },
+      {
+        label: "Archive",
+        permission: "knowledge.publish",
+        useAction: asMutationHook(useArchiveKnowledgeArticleMutation),
+        buildArg: (row: any) => ({ id: row.id, body: {} }),
+        variant: "danger",
+        show: (row: any) => row.status === "PUBLISHED",
+        confirm: (row: any) => `Archive article "${row.title}"?`,
+        successMessage: "Article archived",
+      },
+    ],
     create: {
       title: "Create Article",
       description: "Create a new knowledge article.",
+      permission: "knowledge.create",
       fields: [
         { key: "title", label: "Title", type: "text", required: true },
+        { key: "summary", label: "Summary", type: "textarea" },
         { key: "body", label: "Body", type: "textarea", required: true },
-        { key: "categoryId", label: "Category ID", type: "text", required: true },
-        { key: "knowledgeBaseId", label: "Knowledge base ID", type: "text", required: true },
+        { key: "categoryId", label: "Category ID", type: "text" },
+        { key: "visibility", label: "Visibility (INTERNAL / PORTAL)", type: "text" },
       ],
       useCreate: asMutationHook(useCreateKnowledgeArticleMutation),
-      buildBody: (values: Record<string, unknown>) => ({ title: values.title, body: values.body, categoryId: values.categoryId, knowledgeBaseId: values.knowledgeBaseId }),
+      buildBody: (values: Record<string, unknown>) => ({ title: values.title, summary: values.summary, body: values.body, categoryId: values.categoryId, visibility: values.visibility }),
       successMessage: "Article created",
     },
   },
@@ -110,6 +146,8 @@ export const knowledgePanelConfigs: ConfigPanelConfig[] = [
     path: "/organization/knowledge-management/publishing-rules",
     title: "Publishing Rules",
     description: "Review, publishing and feedback rules for knowledge articles",
+    readPermission: "knowledge.read",
+    updatePermission: "knowledge.settings.manage",
     sectionLabel: "Knowledge Management",
     fields: [
       {

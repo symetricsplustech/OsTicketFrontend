@@ -1,1 +1,1 @@
-export * from "@/screens/saas-admin/components/resource/types";
+export * from "@components/common/resource/types";

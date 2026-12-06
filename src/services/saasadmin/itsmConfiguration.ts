@@ -117,26 +117,26 @@ export const itsmConfigurationApi = saasadminApi.injectEndpoints({
       }),
       invalidatesTags: ["ItsmConfiguration"],
     }),
-    getTenantItsmConfiguration: build.query<ApiSuccess<ApiRecord>, string>({
-      query: (tenantId) => ({
-        url: `/admin/itsm-configuration/tenants/${encodeURIComponent(tenantId)}/configuration`,
+    getOrganizationItsmConfiguration: build.query<ApiSuccess<ApiRecord>, string>({
+      query: (organizationId) => ({
+        url: `/admin/itsm-configuration/organizations/${encodeURIComponent(organizationId)}/configuration`,
       }),
-      providesTags: (_r, _e, tenantId) => [
-        { type: "ItsmConfiguration", id: tenantId },
+      providesTags: (_r, _e, organizationId) => [
+        { type: "ItsmConfiguration", id: organizationId },
       ],
     }),
-    setTenantItsmConfiguration: build.mutation<
+    setOrganizationItsmConfiguration: build.mutation<
       ApiSuccess<ApiRecord>,
-      { tenantId: string; body: ApiRecord }
+      { organizationId: string; body: ApiRecord }
     >({
-      query: ({ tenantId, body }) => ({
-        url: `/admin/itsm-configuration/tenants/${encodeURIComponent(tenantId)}/configuration`,
+      query: ({ organizationId, body }) => ({
+        url: `/admin/itsm-configuration/organizations/${encodeURIComponent(organizationId)}/configuration`,
         method: "PATCH",
         body,
       }),
-      invalidatesTags: (_r, _e, { tenantId }) => [
+      invalidatesTags: (_r, _e, { organizationId }) => [
         "ItsmConfiguration",
-        { type: "ItsmConfiguration", id: tenantId },
+        { type: "ItsmConfiguration", id: organizationId },
       ],
     }),
   }),
@@ -157,6 +157,6 @@ export const {
   useUpdateItsmCategoryMutation,
   useListNumberingRulesQuery,
   useUpdateNumberingRuleMutation,
-  useGetTenantItsmConfigurationQuery,
-  useSetTenantItsmConfigurationMutation,
+  useGetOrganizationItsmConfigurationQuery,
+  useSetOrganizationItsmConfigurationMutation,
 } = itsmConfigurationApi;

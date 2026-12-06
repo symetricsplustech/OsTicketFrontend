@@ -108,24 +108,24 @@ export const cmdbAssetsApi = saasadminApi.injectEndpoints({
       }),
       invalidatesTags: ["Cmdb"],
     }),
-    getTenantCmdbConfiguration: build.query<ApiSuccess<ApiRecord>, string>({
-      query: (tenantId) => ({
-        url: `/admin/cmdb-assets/tenants/${encodeURIComponent(tenantId)}/configuration`,
+    getOrganizationCmdbConfiguration: build.query<ApiSuccess<ApiRecord>, string>({
+      query: (organizationId) => ({
+        url: `/admin/cmdb-assets/organizations/${encodeURIComponent(organizationId)}/configuration`,
       }),
-      providesTags: (_r, _e, tenantId) => [{ type: "Cmdb", id: tenantId }],
+      providesTags: (_r, _e, organizationId) => [{ type: "Cmdb", id: organizationId }],
     }),
-    setTenantCmdbConfiguration: build.mutation<
+    setOrganizationCmdbConfiguration: build.mutation<
       ApiSuccess<ApiRecord>,
-      { tenantId: string; body: ApiRecord }
+      { organizationId: string; body: ApiRecord }
     >({
-      query: ({ tenantId, body }) => ({
-        url: `/admin/cmdb-assets/tenants/${encodeURIComponent(tenantId)}/configuration`,
+      query: ({ organizationId, body }) => ({
+        url: `/admin/cmdb-assets/organizations/${encodeURIComponent(organizationId)}/configuration`,
         method: "PATCH",
         body,
       }),
-      invalidatesTags: (_r, _e, { tenantId }) => [
+      invalidatesTags: (_r, _e, { organizationId }) => [
         "Cmdb",
-        { type: "Cmdb", id: tenantId },
+        { type: "Cmdb", id: organizationId },
       ],
     }),
   }),
@@ -145,6 +145,6 @@ export const {
   useListDiscoveryProfilesQuery,
   useCreateDiscoveryProfileMutation,
   useUpdateDiscoveryProfileMutation,
-  useGetTenantCmdbConfigurationQuery,
-  useSetTenantCmdbConfigurationMutation,
+  useGetOrganizationCmdbConfigurationQuery,
+  useSetOrganizationCmdbConfigurationMutation,
 } = cmdbAssetsApi;

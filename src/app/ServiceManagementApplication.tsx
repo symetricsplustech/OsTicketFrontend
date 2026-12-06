@@ -5,7 +5,7 @@ import { RequireSession } from "@app/auth/RequireSession";
 import { AUTH_ROUTES } from "@/screens/auth/authRoutes";
 import { SAAS_ADMIN_ROUTES } from "@/screens/saas-admin/saasAdminRoutes";
 import { ORGANIZATION_ADMIN_ROUTES } from "@/screens/organization-admin/organizationAdminRoutes";
-import { ScreenPlaceholder } from "@/screens/saas-admin/components/ScreenPlaceholder";
+import { CUSTOMER_PORTAL_ROUTES } from "@/screens/customer-portal/customerPortalRoutes";
 import { useAppSelector } from "@store/hooks";
 import { selectAuth } from "@services/auth/authSlice";
 import { canAny } from "@services/authorization/permissions";
@@ -17,6 +17,7 @@ import {
   modulePath,
   type ScreenRoute,
 } from "../navigation/screenRegistry.ts";
+import { BaseScreen } from "@layouts";
 
 interface ScreenDefinition {
   title: string;
@@ -25,13 +26,6 @@ interface ScreenDefinition {
   module?: string;
   area?: string;
   path?: string;
-}
-
-const DEMO_INSTANCE = "demo";
-
-function instanceFromPath(pathname: string): string {
-  const [, , instance] = pathname.split("/");
-  return instance && instance !== "work" ? instance : DEMO_INSTANCE;
 }
 
 function matchesPattern(pattern: string, pathname: string): boolean {
@@ -60,20 +54,6 @@ function findScreen(
     });
 }
 
-const ALIAS_TARGETS: Record<string, readonly [number, string]> = {
-  [`/instances/:instanceId/admin`]: [0, "instance"],
-  [`/instances/:instanceId/workspace/service-desk`]: [1, "home"],
-  [`/instances/:instanceId/workspace/incidents`]: [2, "home"],
-  [`/instances/:instanceId/workspace/major-incidents`]: [3, "home"],
-  [`/instances/:instanceId/workspace/problems`]: [4, "home"],
-  [`/instances/:instanceId/workspace/changes`]: [5, "home"],
-  [`/instances/:instanceId/workspace/requests`]: [6, "home"],
-  [`/instances/:instanceId/workspace/catalog`]: [7, "home"],
-  [`/instances/:instanceId/workspace/universal-requests`]: [8, "home"],
-  [`/instances/:instanceId/workspace/knowledge`]: [9, "home"],
-  [`/instances/:instanceId/workspace/service-levels`]: [10, "home"],
-};
-
 const moduleRootAliases = new Map<string, string>();
 for (const route of SCREEN_ROUTES) {
   if (!route.path) continue;
@@ -89,26 +69,45 @@ function resolveAlias(pathname: string, instanceId: string): string | null {
     if (matchesPattern(alias, pathname))
       return target.replace(":instanceId", instanceId);
   }
-  for (const [alias, [phase, module]] of Object.entries(ALIAS_TARGETS)) {
-    const target = modulePath(phase, module);
-    if (target && matchesPattern(alias, pathname))
-      return target.replace(":instanceId", instanceId);
-  }
   return null;
 }
 
-function renderScreen(screen: ScreenDefinition) {
-  return <ScreenPlaceholder screen={screen} />;
+function renderScreen(screen: ScreenDefinition, returnHref: string) {
+  return (
+    <BaseScreen
+      title={screen.title ?? "Screen"}
+      description={screen.description}
+      breadcrumbs={[
+        { label: "Workspaces" },
+        { label: screen.title ?? "Screen" },
+      ]}
+      backTo={returnHref}
+      backLabel="Return to available work"
+    >
+      <div className="rounded-xl border border-[hsl(var(--border))] bg-card p-6">
+        <p className="text-sm font-medium text-[hsl(var(--foreground))]">
+          {screen.title} is not available yet
+        </p>
+        <p className="mt-1 text-sm text-[hsl(var(--muted-foreground))]">
+          This capability has a registered route, but its workspace screen has
+          not been implemented.
+        </p>
+        <div className="mt-4 text-xs text-[hsl(var(--muted-foreground))]">
+          <p>Path: {screen.path ?? "unknown"}</p>
+        </div>
+      </div>
+    </BaseScreen>
+  );
 }
 
 function NotAvailable() {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-10 text-center">
-      <SearchX className="mx-auto h-8 w-8 text-slate-300" />
-      <h1 className="mt-4 text-lg font-semibold text-slate-800">
+    <section className="rounded-xl border border-[hsl(var(--border))] bg-card p-10 text-center">
+      <SearchX className="mx-auto h-8 w-8 text-[hsl(var(--muted-foreground))]" />
+      <h1 className="mt-4 text-lg font-semibold text-[hsl(var(--foreground))]">
         Page not available
       </h1>
-      <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+      <p className="mx-auto mt-2 max-w-md text-sm text-[hsl(var(--muted-foreground))]">
         This address does not match any screen you have access to. Use the
         navigation to reach a capability you are entitled to.
       </p>
@@ -118,12 +117,12 @@ function NotAvailable() {
 
 function AccessDenied() {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-10 text-center">
-      <Lock className="mx-auto h-8 w-8 text-slate-300" />
-      <h1 className="mt-4 text-lg font-semibold text-slate-800">
+    <section className="rounded-xl border border-[hsl(var(--border))] bg-card p-10 text-center">
+      <Lock className="mx-auto h-8 w-8 text-[hsl(var(--muted-foreground))]" />
+      <h1 className="mt-4 text-lg font-semibold text-[hsl(var(--foreground))]">
         Access denied
       </h1>
-      <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+      <p className="mx-auto mt-2 max-w-md text-sm text-[hsl(var(--muted-foreground))]">
         You do not have permission to view this screen. Use the navigation to
         reach a capability you are entitled to.
       </p>
@@ -148,7 +147,7 @@ function WorkArea({ instanceId }: { instanceId: string }) {
   const areas = resolveNavigation(auth.permissions, instanceId);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-950">
+    <div className="min-h-screen bg-background text-foreground">
       <a
         href="#main-content"
         className="sr-only z-50 rounded bg-white p-3 focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
@@ -206,33 +205,41 @@ function TopBar({
   const here = screen ? locateScreen(areas, screen) : null;
 
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-[hsl(var(--border))] bg-[hsl(var(--background))]/80 backdrop-blur">
       <div className="flex h-16 items-center gap-3 px-4 md:px-8">
         <button
           type="button"
           aria-label="Open navigation"
           onClick={onOpenNavigation}
-          className="rounded-md border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
+          className="rounded-md border border-[hsl(var(--border))] p-2 text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--accent))] hover:text-[hsl(var(--foreground))] lg:hidden"
         >
           <Menu className="h-5 w-5" />
         </button>
         <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-          <ol className="flex items-center gap-1.5 text-sm text-slate-500">
+          <ol className="flex items-center gap-1.5 text-sm text-[hsl(var(--muted-foreground))]">
             <li className="truncate">
               {auth.selectedInstance?.name ?? "Workspace"}
             </li>
             {here ? (
               <>
-                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))]" />
                 <li className="truncate">{here.area}</li>
-                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
-                <li className="truncate font-medium text-slate-800">
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--muted-foreground))]" />
+                <li className="truncate font-medium text-[hsl(var(--foreground))]">
                   {here.item}
                 </li>
               </>
             ) : null}
           </ol>
         </nav>
+        {auth.selectedInstance ? (
+          <Link
+            to="/instance-selector"
+            className="shrink-0 rounded-md border border-[hsl(var(--border))] px-3 py-2 text-sm font-medium text-[hsl(var(--foreground))] hover:bg-[hsl(var(--accent))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--ring))]"
+          >
+            Switch organization
+          </Link>
+        ) : null}
       </div>
     </header>
   );
@@ -268,7 +275,11 @@ function SurfaceBody({
   const screen = findScreen(location.pathname, instanceId);
   if (screen) {
     const required = requiredPermissionsForPath(location.pathname);
-    if (required !== null && !canAny(permissions, required)) {
+    if (required === null) {
+      // Unmapped instance route — deny by default.
+      return <AccessDenied />;
+    }
+    if (!canAny(permissions, required)) {
       return <AccessDenied />;
     }
     const areas = resolveNavigation(permissions, instanceId);
@@ -279,23 +290,26 @@ function SurfaceBody({
           <h1
             ref={headingRef}
             tabIndex={-1}
-            className="text-2xl font-bold text-slate-900 outline-none md:text-3xl"
+            className="text-2xl font-bold text-[hsl(var(--foreground))] outline-none tracking-tight md:text-3xl"
           >
             {screen.title}
           </h1>
-          <p className="mt-2 max-w-3xl text-sm text-slate-500">
+          <p className="mt-2 max-w-3xl text-sm text-[hsl(var(--muted-foreground))]">
             {screen.description}
           </p>
           {here ? (
             <Link
               to={here.href}
-              className="mt-2 inline-block text-xs font-medium text-brand-600 hover:underline"
+              className="mt-2 inline-block text-xs font-medium text-[hsl(var(--primary))] hover:underline"
             >
               Go to {here.item}
             </Link>
           ) : null}
         </header>
-        {renderScreen(screen)}
+        {renderScreen(
+          screen,
+          here?.href ?? areas[0]?.items[0]?.href ?? "/instance-selector",
+        )}
       </>
     );
   }
@@ -312,6 +326,7 @@ function AppRoutes({ instanceId }: { instanceId: string }) {
     ...AUTH_ROUTES,
     ...SAAS_ADMIN_ROUTES,
     ...ORGANIZATION_ADMIN_ROUTES,
+    ...CUSTOMER_PORTAL_ROUTES,
     {
       path: `/instances/${instanceId}/*`,
       element: <WorkArea instanceId={instanceId} />,
@@ -332,9 +347,17 @@ function AppRoutes({ instanceId }: { instanceId: string }) {
 }
 
 export function ServiceManagementApplication() {
+  const auth = useAppSelector(selectAuth);
+  const instanceId = auth.selectedInstance?._id ?? null;
+  const location = useLocation();
+
   return (
     <RequireSession>
-      <AppRoutes instanceId={DEMO_INSTANCE} />
+      {!instanceId && location.pathname.startsWith("/instances/") ? (
+        <Navigate to="/instance-selector" replace />
+      ) : (
+        <AppRoutes instanceId={instanceId ?? ""} />
+      )}
     </RequireSession>
   );
 }

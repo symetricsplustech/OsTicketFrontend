@@ -1,5 +1,7 @@
-// Generated from SERVICENOW_ITSM_GRANULAR_PERMISSIONS_FINAL.md.
-// Run: npm run permissions:generate
+// Canonical ITSM permission modules. Source of truth is the backend permission
+// catalog (backend/src/shared/permissions/catalog.ts). Manually maintained —
+// the `permissions:generate` script was removed and cannot be regenerated.
+// Keep this in sync with the backend catalog when permissions change.
 export interface ItsmPermissionModule {
   number: number;
   key: string;
@@ -115,10 +117,10 @@ export const ITSM_PERMISSION_MODULES = [
       "itsm.core.relationship.task_n_m_watchers.manage",
       "itsm.core.relationship.task_n_m_watchers.read",
       "itsm.core.relationship.task_n_m_watchers.unlink",
-      "itsm.core.relationship.tenant_1_n_users_groups_tasks.link",
-      "itsm.core.relationship.tenant_1_n_users_groups_tasks.manage",
-      "itsm.core.relationship.tenant_1_n_users_groups_tasks.read",
-      "itsm.core.relationship.tenant_1_n_users_groups_tasks.unlink",
+      "itsm.core.relationship.organization_1_n_users_groups_tasks.link",
+      "itsm.core.relationship.organization_1_n_users_groups_tasks.manage",
+      "itsm.core.relationship.organization_1_n_users_groups_tasks.read",
+      "itsm.core.relationship.organization_1_n_users_groups_tasks.unlink",
       "itsm.core.relationship_manage",
       "itsm.core.relationship_read",
       "itsm.core.role.archive",
@@ -219,15 +221,15 @@ export const ITSM_PERMISSION_MODULES = [
       "itsm.core.task_watcher.update",
       "itsm.core.task_watcher.view_audit",
       "itsm.core.task_watcher.view_history",
-      "itsm.core.tenant.archive",
-      "itsm.core.tenant.create",
-      "itsm.core.tenant.delete",
-      "itsm.core.tenant.export",
-      "itsm.core.tenant.read",
-      "itsm.core.tenant.restore",
-      "itsm.core.tenant.update",
-      "itsm.core.tenant.view_audit",
-      "itsm.core.tenant.view_history",
+      "itsm.core.organization.archive",
+      "itsm.core.organization.create",
+      "itsm.core.organization.delete",
+      "itsm.core.organization.export",
+      "itsm.core.organization.read",
+      "itsm.core.organization.restore",
+      "itsm.core.organization.update",
+      "itsm.core.organization.view_audit",
+      "itsm.core.organization.view_history",
       "itsm.core.ui.activity_stream.access",
       "itsm.core.ui.approval_panel.access",
       "itsm.core.ui.attachment_panel.access",

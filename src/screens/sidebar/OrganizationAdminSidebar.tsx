@@ -1,6 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, LogOut, Search, X } from "lucide-react";
+import {
+  Activity,
+  BarChart3,
+  BookOpen,
+  Building2,
+  ChevronDown,
+  Database,
+  HelpCircle,
+  LayoutDashboard,
+  LifeBuoy,
+  LogOut,
+  Search,
+  Settings,
+  ShieldCheck,
+  Users,
+  Workflow,
+  X,
+} from "lucide-react";
 import {
   logout,
   selectAuth,
@@ -8,6 +25,13 @@ import {
 } from "@services/auth/authSlice";
 import { useAppDispatch, useAppSelector } from "@store/hooks";
 import { cn } from "@utils/cn";
+import {
+  isNavigationEntryEnabled,
+  useOrganizationBranding,
+  useOrganizationProfile,
+  useOrganizationRuntimeConfiguration,
+} from "@services/organizationadmin/runtimeConfiguration";
+import { applyBrandColor } from "@utils/theme";
 import {
   canViewOrganizationAdminItem,
   ORGANIZATION_ADMIN_NAVIGATION,
@@ -37,9 +61,24 @@ interface ResolvedSection {
   items: ResolvedItem[];
 }
 
+const SECTION_ICONS = {
+  activity: Activity,
+  analytics: BarChart3,
+  book: BookOpen,
+  building: Building2,
+  dashboard: LayoutDashboard,
+  database: Database,
+  help: HelpCircle,
+  service: LifeBuoy,
+  settings: Settings,
+  security: ShieldCheck,
+  users: Users,
+  workflow: Workflow,
+} as const;
+
 /**
- * Organization Admin (Tenant Admin) sidebar. Groups every capability of one
- * customer organization, scoped to the session's tenant permissions.
+ * Organization Admin (Organization Admin) sidebar. Groups every capability of one
+ * customer organization, scoped to the session's organization permissions.
  */
 export function OrganizationAdminSidebar({
   open,
@@ -55,57 +94,115 @@ export function OrganizationAdminSidebar({
   const location = useLocation();
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const { configuration } = useOrganizationRuntimeConfiguration();
+  const branding = useOrganizationBranding();
+  const organization = useOrganizationProfile();
+  const brandingData = branding.data?.data;
+  const organizationData = organization.data?.data;
+
+  useEffect(
+    () => applyBrandColor(brandingData?.primaryColor),
+    [brandingData?.primaryColor],
+  );
 
   const searching = query.trim().length > 0;
 
   const sections = useMemo<ResolvedSection[]>(() => {
     const needle = query.trim().toLowerCase();
-    return ORGANIZATION_ADMIN_NAVIGATION.map((section) => {
-      const items: ResolvedItem[] = [];
-      for (const item of section.items) {
-        if (item.hidden) continue;
-        if (!canViewOrganizationAdminItem(permissions, item)) continue;
-        const children = (item.children ?? [])
-          .filter((child) => !child.hidden)
-          .filter((child) => canViewOrganizationAdminItem(permissions, child))
-          .filter(
-            (child) =>
-              !needle ||
-              child.label.toLowerCase().includes(needle) ||
-              section.label.toLowerCase().includes(needle) ||
-              item.label.toLowerCase().includes(needle),
-          )
-          .map((child) => ({
-            key: child.key,
-            label: child.label,
-            path: child.path,
-          }));
-        if (children.length === 0 && item.children && item.children.length > 0)
-          continue;
-        if (
-          !children.length &&
-          needle &&
-          !item.label.toLowerCase().includes(needle) &&
-          !section.label.toLowerCase().includes(needle)
-        ) {
-          continue;
+    return ORGANIZATION_ADMIN_NAVIGATION
+      .filter((section) =>
+        isNavigationEntryEnabled(configuration, section.key, "sections"),
+      )
+      .map((section) => {
+        const sectionOverride =
+          configuration.navigation?.sections?.[section.key];
+        const items: ResolvedItem[] = [];
+        const orderedItems = [...section.items].sort(
+          (a, b) =>
+            (configuration.navigation?.items?.[a.key]?.order ?? 0) -
+            (configuration.navigation?.items?.[b.key]?.order ?? 0),
+        );
+        for (const item of orderedItems) {
+          if (item.hidden) continue;
+          if (!isNavigationEntryEnabled(configuration, item.key, "items"))
+            continue;
+          if (!canViewOrganizationAdminItem(permissions, item)) continue;
+          const itemOverride = configuration.navigation?.items?.[item.key];
+          const orderedChildren = [...(item.children ?? [])].sort(
+            (a, b) =>
+              (configuration.navigation?.children?.[a.key]?.order ?? 0) -
+              (configuration.navigation?.children?.[b.key]?.order ?? 0),
+          );
+          const children = orderedChildren
+            .filter((child) =>
+              isNavigationEntryEnabled(configuration, child.key, "children"),
+            )
+            .filter((child) => !child.hidden)
+            .filter((child) =>
+              canViewOrganizationAdminItem(permissions, child),
+            )
+            .filter((child) => {
+              const label =
+                configuration.navigation?.children?.[child.key]?.label ??
+                child.label;
+              return (
+                !needle ||
+                label.toLowerCase().includes(needle) ||
+                (sectionOverride?.label ?? section.label)
+                  .toLowerCase()
+                  .includes(needle) ||
+                (itemOverride?.label ?? item.label)
+                  .toLowerCase()
+                  .includes(needle)
+              );
+            })
+            .map((child) => ({
+              key: child.key,
+              label:
+                configuration.navigation?.children?.[child.key]?.label ??
+                child.label,
+              path: child.path,
+            }));
+          if (
+            children.length === 0 &&
+            item.children &&
+            item.children.length > 0
+          ) {
+            continue;
+          }
+          if (
+            !children.length &&
+            needle &&
+            !(itemOverride?.label ?? item.label)
+              .toLowerCase()
+              .includes(needle) &&
+            !(sectionOverride?.label ?? section.label)
+              .toLowerCase()
+              .includes(needle)
+          ) {
+            continue;
+          }
+          items.push({
+            key: item.key,
+            label: itemOverride?.label ?? item.label,
+            path: item.path,
+            entryPath: organizationItemEntryPath(item),
+            children,
+          });
         }
-        items.push({
-          key: item.key,
-          label: item.label,
-          path: item.path,
-          entryPath: organizationItemEntryPath(item),
-          children,
-        });
-      }
-      return {
-        key: section.key,
-        label: section.label,
-        icon: section.icon,
-        items,
-      };
-    }).filter((section) => section.items.length > 0);
-  }, [permissions, query]);
+        return {
+          key: section.key,
+          label: sectionOverride?.label ?? section.label,
+          icon: sectionOverride?.icon
+            ? (SECTION_ICONS[
+                sectionOverride.icon as keyof typeof SECTION_ICONS
+              ] ?? section.icon)
+            : section.icon,
+          items,
+        };
+      })
+      .filter((section) => section.items.length > 0);
+  }, [permissions, query, configuration]);
 
   useEffect(() => {
     if (!open) setQuery("");
@@ -119,7 +216,21 @@ export function OrganizationAdminSidebar({
     navigate("/login", { replace: true });
   };
 
-  const orgName = auth.selectedInstance?.name ?? "ACME Technologies";
+  const metadataName = brandingData?.metadata?.workspaceName;
+  const orgName: string =
+    organizationData?.name ??
+    (typeof metadataName === "string" && metadataName.trim()
+      ? metadataName.trim()
+      : undefined) ??
+    auth.selectedInstance?.name ??
+    auth.instances[0]?.name ??
+    "Organization";
+  const configuredWorkspaceName: unknown = configuration.branding?.workspaceName;
+  const workspaceName =
+    typeof configuredWorkspaceName === "string" &&
+    configuredWorkspaceName.trim()
+      ? configuredWorkspaceName.trim()
+      : "Organization Workspace";
 
   return (
     <aside
@@ -131,15 +242,23 @@ export function OrganizationAdminSidebar({
       )}
     >
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 px-4">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-600 text-sm font-bold text-white">
-          O
-        </span>
+        {brandingData?.logoUrl ? (
+          <img
+            src={brandingData.logoUrl}
+            alt=""
+            className="h-9 w-9 shrink-0 rounded-lg object-contain"
+          />
+        ) : (
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-600 text-sm font-bold text-white">
+            {orgName.charAt(0).toUpperCase()}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-slate-900">
             {orgName}
           </p>
           <p className="truncate text-xs text-slate-500">
-            Organization Workspace
+            {workspaceName}
           </p>
         </div>
         <button
@@ -221,7 +340,7 @@ export function OrganizationAdminSidebar({
         <button
           type="button"
           onClick={handleSignOut}
-          className="mt-1 flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-slate-600 hover:bg-slate-100"
+          className="mt-1 flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-slate-600 hover:bg-slate-100 md:hidden"
         >
           <LogOut className="h-4 w-4" />
           Sign out

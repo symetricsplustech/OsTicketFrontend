@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   firstAccessibleOrganizationAdminPath,
   ORGANIZATION_ADMIN_NAVIGATION,
-  TENANT_READ_PERMISSIONS,
+  ORGANIZATION_READ_PERMISSIONS,
 } from "@/navigation/organizationAdminNavigation";
-import { TENANT_SCREEN_ROUTES } from "@/screens/organization-admin/pages/tenant";
+import { ORGANIZATION_SCREEN_ROUTES } from "@/screens/organization-admin/pages/organization";
 
 const ACTION_LABEL = /^(create|edit|clone|invite|rotate|revoke|test)\b/i;
 
@@ -51,13 +51,13 @@ describe("organization admin sidebar visibility", () => {
 
   it("keeps every create form routable even though it is hidden from the sidebar", () => {
     const paths = new Set(allLeafPaths());
-    for (const route of TENANT_SCREEN_ROUTES) {
+    for (const route of ORGANIZATION_SCREEN_ROUTES) {
       expect(paths.has(route.path)).toBe(true);
     }
   });
 
   it("never lands a session on a hidden action page after sign-in", () => {
-    const home = firstAccessibleOrganizationAdminPath(TENANT_READ_PERMISSIONS);
+    const home = firstAccessibleOrganizationAdminPath(ORGANIZATION_READ_PERMISSIONS);
     expect(home).toBe("/organization/dashboard/organization-overview");
   });
 });

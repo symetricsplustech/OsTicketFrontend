@@ -63,16 +63,18 @@ const fieldClasses =
 export function Label({
   children,
   htmlFor,
+  required,
 }: {
   children: ReactNode;
   htmlFor?: string;
+  required?: boolean;
 }) {
   return (
     <label
       htmlFor={htmlFor}
       className="mb-1 block text-xs font-medium text-slate-600"
     >
-      {children}
+      {children}{required ? <span className="ml-1 text-slate-400">*</span> : null}
     </label>
   );
 }
@@ -108,15 +110,17 @@ export function Field({
   children,
   htmlFor,
   className,
+  required,
 }: {
   label?: ReactNode;
   children: ReactNode;
   htmlFor?: string;
   className?: string;
+  required?: boolean;
 }) {
   return (
     <div className={className}>
-      {label ? <Label htmlFor={htmlFor}>{label}</Label> : null}
+      {label ? <Label htmlFor={htmlFor} required={required}>{label}</Label> : null}
       {children}
     </div>
   );

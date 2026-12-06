@@ -149,16 +149,16 @@ export const serviceManagementApi = saasadminApi.injectEndpoints({
         { type: "Service", id: templateId },
       ],
     }),
-    setTenantServices: build.mutation<
+    setOrganizationServices: build.mutation<
       ApiSuccess<ApiRecord>,
-      { tenantId: string; body: ApiRecord }
+      { organizationId: string; body: ApiRecord }
     >({
-      query: ({ tenantId, body }) => ({
-        url: `/admin/service-management/tenants/${encodeURIComponent(tenantId)}/services`,
+      query: ({ organizationId, body }) => ({
+        url: `/admin/service-management/organizations/${encodeURIComponent(organizationId)}/services`,
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["Service", "Tenant"],
+      invalidatesTags: ["Service", "Organization"],
     }),
   }),
 });
@@ -180,5 +180,5 @@ export const {
   useUpdateServiceTemplateMutation,
   useGetServiceTemplateVersionsQuery,
   usePublishServiceTemplateMutation,
-  useSetTenantServicesMutation,
+  useSetOrganizationServicesMutation,
 } = serviceManagementApi;

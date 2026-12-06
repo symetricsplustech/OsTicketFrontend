@@ -7,7 +7,7 @@ import { canAccessSaasAdmin } from "@/navigation/saasAdminNavigation";
 import {
   canAccessOrganizationAdmin,
   firstAccessibleOrganizationAdminPath,
-  TENANT_READ_PERMISSIONS,
+  ORGANIZATION_READ_PERMISSIONS,
 } from "@/navigation/organizationAdminNavigation";
 
 function signInAsOrgAdmin() {
@@ -21,12 +21,12 @@ function signInAsOrgAdmin() {
         email: "admin@acmetech.io",
         role: "org-admin",
         roles: ["org-admin"],
-        userType: "TENANT_USER",
+        userType: "ORGANIZATION_USER",
         status: "ACTIVE",
       },
       role: "org-admin",
       roles: ["org-admin"],
-      permissions: TENANT_READ_PERMISSIONS,
+      permissions: ORGANIZATION_READ_PERMISSIONS,
       moduleKeys: [],
     }),
   );

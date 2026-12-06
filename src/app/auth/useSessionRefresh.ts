@@ -21,10 +21,21 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
 export function useSessionRefresh(): void {
   const auth = useAppSelector(selectAuth);
   const dispatch = useAppDispatch();
-  const { data } = useMeQuery(undefined, { skip: !auth.token });
+  const { currentData } = useMeQuery(
+    {
+      userId: auth.user?._id ?? "",
+      organizationId: auth.selectedInstance?._id ?? null,
+    },
+    {
+      skip: !auth.token || !auth.user?._id,
+      refetchOnMountOrArgChange: true,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+    },
+  );
 
   useEffect(() => {
-    const me = data?.data;
+    const me = currentData?.data;
     if (!me || !auth.token) return;
 
     const profileName =
@@ -49,5 +60,12 @@ export function useSessionRefresh(): void {
         moduleKeys: [],
       }),
     );
-  }, [data, auth.token, auth.roles, auth.permissions, auth.user, dispatch]);
+  }, [
+    currentData,
+    auth.token,
+    auth.roles,
+    auth.permissions,
+    auth.user,
+    dispatch,
+  ]);
 }

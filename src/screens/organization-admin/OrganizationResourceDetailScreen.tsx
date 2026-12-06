@@ -1,7 +1,7 @@
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { StatusBadge } from "@/screens/saas-admin/components/ui/StatusBadge";
-import { TENANT_RESOURCE_LISTS } from "./resources";
+import { ORGANIZATION_RESOURCE_LISTS } from "./resources";
 
 function formatDetailValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
@@ -38,7 +38,7 @@ export function OrganizationResourceDetailScreen() {
   const navigate = useNavigate();
 
   const row = (location.state as { row?: Record<string, unknown> } | null)?.row;
-  const config = TENANT_RESOURCE_LISTS.find(
+  const config = ORGANIZATION_RESOURCE_LISTS.find(
     (entry) => location.pathname === `${entry.path}/${recordId}`,
   );
 

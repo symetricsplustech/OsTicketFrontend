@@ -162,11 +162,11 @@ export function SaasAdminSurface() {
   import { SAAS_ADMIN_BASE_PATH } from "@/navigation/saasAdminNavigation";
   import { SaasAdminSurface } from "./SaasAdminSurface";
   import { DashboardOverviewScreen } from "./dashboard/OverviewScreen";
-  import { AllTenantsScreen } from "./tenants/all-tenants/AllTenantsScreen";
-  import { CreateTenantScreen } from "./tenants/create-tenant/CreateTenantScreen";
-  import { TenantDetailsScreen } from "./tenants/tenant-details/TenantDetailsScreen";
-  import { TenantConfigurationScreen } from "./tenants/tenant-configuration/TenantConfigurationScreen";
-  import { TenantStatusScreen } from "./tenants/tenant-status/TenantStatusScreen";
+  import { AllOrganizationsScreen } from "./organizations/all-organizations/AllOrganizationsScreen";
+  import { CreateOrganizationScreen } from "./organizations/create-organization/CreateOrganizationScreen";
+  import { OrganizationDetailsScreen } from "./organizations/organization-details/OrganizationDetailsScreen";
+  import { OrganizationConfigurationScreen } from "./organizations/organization-configuration/OrganizationConfigurationScreen";
+  import { OrganizationStatusScreen } from "./organizations/organization-status/OrganizationStatusScreen";
   import { StaffAccountsScreen } from "./staff-management/staff-accounts/StaffAccountsScreen";
   import { StaffDetailsScreen } from "./staff-management/staff-accounts/StaffDetailsScreen";
   import { StaffEditScreen } from "./staff-management/edit/StaffEditScreen";
@@ -174,7 +174,7 @@ export function SaasAdminSurface() {
   import { RolesManagementScreen } from "./staff-management/roles-management/RolesManagementScreen";
   import { RoleDetailsScreen } from "./staff-management/roles-management/RoleDetailsScreen";
   import { RoleFormScreen } from "./staff-management/roles-management/RoleFormScreen";
-  import { PermissionsManagementScreen } from "./staff-management/permissions-management/PermissionsManagementScreen";
+  import { RolePermissionMatrixScreen } from "./staff-management/permissions-management/RolePermissionMatrixScreen";
   import { RoleAssignmentScreen } from "./staff-management/role-assignment/RoleAssignmentScreen";
   import { AccessAuditLogsScreen } from "./staff-management/access-audit-logs/AccessAuditLogsScreen";
   import { ResourceListScreen } from "./components/resource/ResourceListScreen";
@@ -190,12 +190,12 @@ children: [
 // Dashboard
 { path: "dashboard/overview", element: <DashboardOverviewScreen /> },
 
-      // Tenant Management
-      { path: "tenants/all-tenants", element: <AllTenantsScreen /> },
-      { path: "tenants/create-tenant", element: <CreateTenantScreen /> },
-      { path: "tenants/details/:tenantId", element: <TenantDetailsScreen /> },
-      { path: "tenants/configuration/:tenantId", element: <TenantConfigurationScreen /> },
-      { path: "tenants/status", element: <TenantStatusScreen /> },
+      // Organization Management
+      { path: "organizations/all-organizations", element: <AllOrganizationsScreen /> },
+      { path: "organizations/create-organization", element: <CreateOrganizationScreen /> },
+      { path: "organizations/details/:organizationId", element: <OrganizationDetailsScreen /> },
+      { path: "organizations/configuration/:organizationId", element: <OrganizationConfigurationScreen /> },
+      { path: "organizations/status", element: <OrganizationStatusScreen /> },
 
       // Staff & Access Management
       { path: "staff-management/staff-accounts", element: <StaffAccountsScreen /> },
@@ -206,7 +206,7 @@ children: [
       { path: "staff-management/roles/new", element: <RoleFormScreen /> },
       { path: "staff-management/roles/edit/:roleId", element: <RoleFormScreen /> },
       { path: "staff-management/roles/:roleId", element: <RoleDetailsScreen /> },
-      { path: "staff-management/permissions", element: <PermissionsManagementScreen /> },
+      { path: "staff-management/permissions", element: <RolePermissionMatrixScreen /> },
       { path: "staff-management/role-assignment", element: <RoleAssignmentScreen /> },
       { path: "staff-management/audit-logs", element: <AccessAuditLogsScreen /> },
 
@@ -334,10 +334,10 @@ options?: { value: string | number; label: string }[];
 /**
 
 - Reusable dynamic option source for `select` fields. Rendered by a
-- dedicated component so hook rules are respected (e.g. `tenants` loads the
-- tenant list through the shared RTK Query hook).
+- dedicated component so hook rules are respected (e.g. `organizations` loads the
+- organization list through the shared RTK Query hook).
   */
-  optionsSource?: "tenants";
+  optionsSource?: "organizations";
   placeholder?: string;
   required?: boolean;
   help?: string;
@@ -1058,9 +1058,9 @@ breadcrumbs={[
 ) : (
 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 <Metric
-label="Total Tenants"
-value={summary.isLoading ? "…" : num(readRecord(s, "tenants", "total"))}
-hint={`${num(readRecord(s, "tenants", "active"))} active`}
+label="Total Organizations"
+value={summary.isLoading ? "…" : num(readRecord(s, "organizations", "total"))}
+hint={`${num(readRecord(s, "organizations", "active"))} active`}
 icon={<Building2 className="h-4 w-4" />}
 />
 <Metric
@@ -1127,9 +1127,9 @@ icon={<ClipboardCheck className="h-4 w-4" />}
 
 ---
 
-## 4) Tenant Management (Explicit)
+## 4) Organization Management (Explicit)
 
-### 4.1 AllTenantsScreen.tsx (`/Users/lalitpatidar/Downloads/osTicket/frontend/src/screens/saas-admin/tenants/all-tenants/AllTenantsScreen.tsx`)
+### 4.1 AllOrganizationsScreen.tsx (`/Users/lalitpatidar/Downloads/osTicket/frontend/src/screens/saas-admin/organizations/all-organizations/AllOrganizationsScreen.tsx`)
 
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
@@ -1138,20 +1138,20 @@ import { SaasAdminScreen } from "@/screens/saas-admin/components/SaasAdminScreen
 import { DataTable, SearchFilters, Pagination, ConfirmDialog, StatusBadge, StatCard } from "@/screens/saas-admin/components/ui";
 import { Button, ErrorState } from "@components/common/ui";
 import {
-useListTenantsQuery,
-useSuspendTenantMutation,
-useReactivateTenantMutation,
+useListOrganizationsQuery,
+useSuspendOrganizationMutation,
+useReactivateOrganizationMutation,
 } from "@services/saasadmin";
 import type { ApiRecord } from "@services/saasadmin";
 import type { StatusVariant } from "@/screens/saas-admin/components/ui";
 
-type TenantStatus = "active" | "pending" | "suspended" | "archived" | "failed";
+type OrganizationStatus = "active" | "pending" | "suspended" | "archived" | "failed";
 
-interface Tenant {
+interface Organization {
 id: string;
 name: string;
 slug: string;
-status: TenantStatus;
+status: OrganizationStatus;
 provisioningStatus: string;
 primaryContactName: string;
 primaryContactEmail: string;
@@ -1168,7 +1168,7 @@ const statusOptions = [
 { value: "FAILED", label: "Failed" },
 ];
 
-const statusVariant: Record<TenantStatus, StatusVariant> = {
+const statusVariant: Record<OrganizationStatus, StatusVariant> = {
 active: "active",
 pending: "pending",
 suspended: "suspended",
@@ -1183,7 +1183,7 @@ FAILED: "disabled",
 NOT_STARTED: "default",
 };
 
-function mapStatus(raw: unknown): TenantStatus {
+function mapStatus(raw: unknown): OrganizationStatus {
 switch (String(raw ?? "").toUpperCase()) {
 case "ACTIVE": return "active";
 case "SUSPENDED": return "suspended";
@@ -1193,11 +1193,11 @@ default: return "pending";
 }
 }
 
-function mapTenant(row: ApiRecord): Tenant {
+function mapOrganization(row: ApiRecord): Organization {
 const count = (row._count ?? {}) as ApiRecord;
 return {
 id: String(row.id),
-name: String(row.name ?? "Unnamed tenant"),
+name: String(row.name ?? "Unnamed organization"),
 slug: String(row.slug ?? ""),
 status: mapStatus(row.status),
 provisioningStatus: String(row.provisioningStatus ?? "NOT_STARTED"),
@@ -1209,11 +1209,11 @@ createdAt: row.createdAt ? String(row.createdAt) : "",
 };
 }
 
-export function AllTenantsScreen() {
+export function AllOrganizationsScreen() {
 const navigate = useNavigate();
-const { data, isLoading, isError } = useListTenantsQuery({ limit: 100 });
-const [suspendTenant] = useSuspendTenantMutation();
-const [reactivateTenant] = useReactivateTenantMutation();
+const { data, isLoading, isError } = useListOrganizationsQuery({ limit: 100 });
+const [suspendOrganization] = useSuspendOrganizationMutation();
+const [reactivateOrganization] = useReactivateOrganizationMutation();
 
 const [searchQuery, setSearchQuery] = useState("");
 const [statusFilter, setStatusFilter] = useState<string>("");
@@ -1222,44 +1222,44 @@ const [itemsPerPage, setItemsPerPage] = useState(10);
 const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
 const [sortBy, setSortBy] = useState<string>("createdAt");
 const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
-const [dialog, setDialog] = useState<{ tenant: Tenant | null; action: "suspend" | "reactivate" }>({ tenant: null, action: "suspend" });
+const [dialog, setDialog] = useState<{ organization: Organization | null; action: "suspend" | "reactivate" }>({ organization: null, action: "suspend" });
 const [dialogBusy, setDialogBusy] = useState(false);
 
-const tenants = useMemo(() => ((data?.data ?? []) as ApiRecord[]).map(mapTenant), [data]);
+const organizations = useMemo(() => ((data?.data ?? []) as ApiRecord[]).map(mapOrganization), [data]);
 
-const filteredTenants = useMemo(() => {
-return tenants
-.filter((tenant) => {
+const filteredOrganizations = useMemo(() => {
+return organizations
+.filter((organization) => {
 const term = searchQuery.toLowerCase();
 const matchesSearch =
 !searchQuery ||
-tenant.name.toLowerCase().includes(term) ||
-tenant.slug.toLowerCase().includes(term) ||
-tenant.primaryContactEmail.toLowerCase().includes(term);
-const matchesStatus = !statusFilter || tenant.status === mapStatus(statusFilter);
+organization.name.toLowerCase().includes(term) ||
+organization.slug.toLowerCase().includes(term) ||
+organization.primaryContactEmail.toLowerCase().includes(term);
+const matchesStatus = !statusFilter || organization.status === mapStatus(statusFilter);
 return matchesSearch && matchesStatus;
 })
 .sort((a, b) => {
-const aVal = a[sortBy as keyof Tenant] ?? "";
-const bVal = b[sortBy as keyof Tenant] ?? "";
+const aVal = a[sortBy as keyof Organization] ?? "";
+const bVal = b[sortBy as keyof Organization] ?? "";
 if (aVal < bVal) return sortOrder === "asc" ? -1 : 1;
 if (aVal > bVal) return sortOrder === "asc" ? 1 : -1;
 return 0;
 });
-}, [tenants, searchQuery, statusFilter, sortBy, sortOrder]);
+}, [organizations, searchQuery, statusFilter, sortBy, sortOrder]);
 
-const paginatedTenants = useMemo(() => {
+const paginatedOrganizations = useMemo(() => {
 const start = (currentPage - 1) * itemsPerPage;
-return filteredTenants.slice(start, start + itemsPerPage);
-}, [filteredTenants, currentPage, itemsPerPage]);
+return filteredOrganizations.slice(start, start + itemsPerPage);
+}, [filteredOrganizations, currentPage, itemsPerPage]);
 
-const totalPages = Math.max(1, Math.ceil(filteredTenants.length / itemsPerPage));
+const totalPages = Math.max(1, Math.ceil(filteredOrganizations.length / itemsPerPage));
 
 const columns = [
 {
 key: "name",
 header: "Organization",
-render: (row: Tenant) => (
+render: (row: Organization) => (
 <div>
 <p className="font-medium text-slate-900">{row.name}</p>
 <p className="text-xs text-slate-500 font-mono">{row.slug}</p>
@@ -1267,11 +1267,11 @@ render: (row: Tenant) => (
 ),
 sortable: true,
 },
-{ key: "status", header: "Status", render: (row: Tenant) => <StatusBadge status={row.status} variant={statusVariant[row.status]} size="sm" />, sortable: true },
+{ key: "status", header: "Status", render: (row: Organization) => <StatusBadge status={row.status} variant={statusVariant[row.status]} size="sm" />, sortable: true },
 {
 key: "provisioningStatus",
 header: "Provisioning",
-render: (row: Tenant) => (
+render: (row: Organization) => (
 <StatusBadge status={row.provisioningStatus} variant={provisioningVariant[row.provisioningStatus] ?? "default"} size="sm" />
 ),
 sortable: true,
@@ -1279,7 +1279,7 @@ sortable: true,
 {
 key: "primaryContactName",
 header: "Primary Contact",
-render: (row: Tenant) => (
+render: (row: Organization) => (
 <div>
 <p className="text-sm font-medium text-slate-900">{row.primaryContactName || "—"}</p>
 {row.primaryContactEmail ? <p className="text-xs text-slate-500">{row.primaryContactEmail}</p> : null}
@@ -1287,9 +1287,9 @@ render: (row: Tenant) => (
 ),
 sortable: true,
 },
-{ key: "userCount", header: "Users", render: (row: Tenant) => <span className="text-sm text-slate-700">{row.userCount.toLocaleString()}</span>, sortable: true },
-{ key: "domainCount", header: "Domains", render: (row: Tenant) => <span className="text-sm text-slate-700">{row.domainCount}</span>, sortable: true },
-{ key: "createdAt", header: "Created", render: (row: Tenant) => <span className="text-sm text-slate-700">{row.createdAt ? new Date(row.createdAt).toLocaleDateString() : "—"}</span>, sortable: true },
+{ key: "userCount", header: "Users", render: (row: Organization) => <span className="text-sm text-slate-700">{row.userCount.toLocaleString()}</span>, sortable: true },
+{ key: "domainCount", header: "Domains", render: (row: Organization) => <span className="text-sm text-slate-700">{row.domainCount}</span>, sortable: true },
+{ key: "createdAt", header: "Created", render: (row: Organization) => <span className="text-sm text-slate-700">{row.createdAt ? new Date(row.createdAt).toLocaleDateString() : "—"}</span>, sortable: true },
 ];
 
 const handleSort = (key: string) => {
@@ -1298,31 +1298,31 @@ else { setSortBy(key); setSortOrder("asc"); }
 };
 
 const actions = [
-{ label: "View", icon: <Eye className="h-3.5 w-3.5" />, onClick: (row: Tenant) => navigate(`/saas-admin/tenants/details/${row.id}`) },
-{ label: "Configure", icon: <Settings className="h-3.5 w-3.5" />, onClick: (row: Tenant) => navigate(`/saas-admin/tenants/configuration/${row.id}`) },
+{ label: "View", icon: <Eye className="h-3.5 w-3.5" />, onClick: (row: Organization) => navigate(`/saas-admin/organizations/details/${row.id}`) },
+{ label: "Configure", icon: <Settings className="h-3.5 w-3.5" />, onClick: (row: Organization) => navigate(`/saas-admin/organizations/configuration/${row.id}`) },
 {
 label: "Suspend",
 icon: <PauseCircle className="h-3.5 w-3.5" />,
 variant: "danger" as const,
-show: (row: Tenant) => row.status === "active" || row.status === "pending",
-onClick: (row: Tenant) => setDialog({ tenant: row, action: "suspend" }),
+show: (row: Organization) => row.status === "active" || row.status === "pending",
+onClick: (row: Organization) => setDialog({ organization: row, action: "suspend" }),
 },
 {
 label: "Reactivate",
 icon: <PlayCircle className="h-3.5 w-3.5" />,
-show: (row: Tenant) => row.status === "suspended",
-onClick: (row: Tenant) => setDialog({ tenant: row, action: "reactivate" }),
+show: (row: Organization) => row.status === "suspended",
+onClick: (row: Organization) => setDialog({ organization: row, action: "reactivate" }),
 },
 ];
 
 const handleConfirm = async () => {
-const tenant = dialog.tenant;
-if (!tenant) return;
+const organization = dialog.organization;
+if (!organization) return;
 setDialogBusy(true);
 try {
-if (dialog.action === "suspend") await suspendTenant({ tenantId: tenant.id, body: { reason: "Suspended from the platform admin console." } }).unwrap();
-else await reactivateTenant(tenant.id).unwrap();
-setDialog({ tenant: null, action: "suspend" });
+if (dialog.action === "suspend") await suspendOrganization({ organizationId: organization.id, body: { reason: "Suspended from the platform admin console." } }).unwrap();
+else await reactivateOrganization(organization.id).unwrap();
+setDialog({ organization: null, action: "suspend" });
 } finally {
 setDialogBusy(false);
 }
@@ -1330,24 +1330,24 @@ setDialogBusy(false);
 
 return (
 <SaasAdminScreen
-title="All Tenants"
+title="All Organizations"
 description="Manage organizations registered on the platform."
 breadcrumbs={[
 { label: "SaaS Admin" },
-{ label: "Tenant Management" },
-{ label: "All Tenants" },
+{ label: "Organization Management" },
+{ label: "All Organizations" },
 ]}
 actions={
-<Button onClick={() => navigate("/saas-admin/tenants/create-tenant")}>
+<Button onClick={() => navigate("/saas-admin/organizations/create-organization")}>
 <Plus className="h-4 w-4 mr-2" />
-Create Tenant
+Create Organization
 </Button>
 } >
 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-<StatCard label="Total Tenants" value={tenants.length} color="info" icon={<Building2 className="h-6 w-6" />} />
-<StatCard label="Active" value={tenants.filter((t) => t.status === "active").length} color="success" icon={<CheckCircle className="h-6 w-6" />} />
-<StatCard label="Provisioning" value={tenants.filter((t) => t.status === "pending").length} color="warning" icon={<AlertCircle className="h-6 w-6" />} />
-<StatCard label="Suspended" value={tenants.filter((t) => t.status === "suspended").length} color="danger" icon={<XCircle className="h-6 w-6" />} />
+<StatCard label="Total Organizations" value={organizations.length} color="info" icon={<Building2 className="h-6 w-6" />} />
+<StatCard label="Active" value={organizations.filter((t) => t.status === "active").length} color="success" icon={<CheckCircle className="h-6 w-6" />} />
+<StatCard label="Provisioning" value={organizations.filter((t) => t.status === "pending").length} color="warning" icon={<AlertCircle className="h-6 w-6" />} />
+<StatCard label="Suspended" value={organizations.filter((t) => t.status === "suspended").length} color="danger" icon={<XCircle className="h-6 w-6" />} />
 </div>
 
       <SearchFilters
@@ -1365,28 +1365,28 @@ Create Tenant
       />
 
       {isError ? (
-        <ErrorState message="Could not load tenants." />
+        <ErrorState message="Could not load organizations." />
       ) : (
         <>
           <DataTable
             columns={columns}
-            rows={paginatedTenants}
+            rows={paginatedOrganizations}
             rowKey={(row) => row.id}
-            onRowClick={(row) => navigate(`/saas-admin/tenants/details/${row.id}`)}
+            onRowClick={(row) => navigate(`/saas-admin/organizations/details/${row.id}`)}
             loading={isLoading}
             sortBy={sortBy}
             sortOrder={sortOrder}
             onSort={handleSort}
             selection={{ selectedKeys, onChange: setSelectedKeys, getKey: (row) => row.id }}
             actions={actions}
-            emptyTitle="No tenants found"
+            emptyTitle="No organizations found"
             emptyDescription="Try adjusting your search or filters"
           />
 
           <Pagination
             currentPage={currentPage}
             totalPages={totalPages}
-            totalItems={filteredTenants.length}
+            totalItems={filteredOrganizations.length}
             itemsPerPage={itemsPerPage}
             onPageChange={setCurrentPage}
             onItemsPerPageChange={(size) => { setItemsPerPage(size); setCurrentPage(1); }}
@@ -1395,15 +1395,15 @@ Create Tenant
       )}
 
       <ConfirmDialog
-        isOpen={!!dialog.tenant}
-        onClose={() => setDialog({ tenant: null, action: "suspend" })}
+        isOpen={!!dialog.organization}
+        onClose={() => setDialog({ organization: null, action: "suspend" })}
         onConfirm={handleConfirm}
         loading={dialogBusy}
-        title={dialog.action === "suspend" ? "Suspend Tenant" : "Reactivate Tenant"}
+        title={dialog.action === "suspend" ? "Suspend Organization" : "Reactivate Organization"}
         message={
           dialog.action === "suspend"
-            ? `Are you sure you want to suspend "${dialog.tenant?.name}"? This will block user sign-in and new work creation for this tenant.`
-            : `Are you sure you want to reactivate "${dialog.tenant?.name}"? This will restore tenant capabilities per platform policy.`
+            ? `Are you sure you want to suspend "${dialog.organization?.name}"? This will block user sign-in and new work creation for this organization.`
+            : `Are you sure you want to reactivate "${dialog.organization?.name}"? This will restore organization capabilities per platform policy.`
         }
         confirmLabel={dialog.action === "suspend" ? "Suspend" : "Reactivate"}
         variant={dialog.action === "suspend" ? "danger" : "info"}
@@ -1413,17 +1413,17 @@ Create Tenant
 );
 }
 
-### 4.2 CreateTenantScreen.tsx (`/Users/lalitpatidar/Downloads/osTicket/frontend/src/screens/saas-admin/tenants/create-tenant/CreateTenantScreen.tsx`)
+### 4.2 CreateOrganizationScreen.tsx (`/Users/lalitpatidar/Downloads/osTicket/frontend/src/screens/saas-admin/organizations/create-organization/CreateOrganizationScreen.tsx`)
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Save } from "lucide-react";
 import { SaasAdminScreen } from "@/screens/saas-admin/components/SaasAdminScreen";
 import { Button, Field, Input, Select, Textarea } from "@components/common/ui";
-import { useCreateTenantMutation } from "@services/saasadmin";
+import { useCreateOrganizationMutation } from "@services/saasadmin";
 import { apiErrorMessage } from "@services/http";
 
-interface TenantFormData {
+interface OrganizationFormData {
 name: string;
 slug: string;
 primaryContactName: string;
@@ -1435,7 +1435,7 @@ website: string;
 notes: string;
 }
 
-const initialFormData: TenantFormData = {
+const initialFormData: OrganizationFormData = {
 name: "",
 slug: "",
 primaryContactName: "",
@@ -1450,22 +1450,22 @@ notes: "",
 const timezones = ["UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "Europe/Paris", "Asia/Tokyo", "Asia/Singapore", "Australia/Sydney"];
 const locales = ["en-US", "en-GB", "fr-FR", "de-DE", "es-ES", "ja-JP", "zh-CN", "pt-BR"];
 
-export function CreateTenantScreen() {
+export function CreateOrganizationScreen() {
 const navigate = useNavigate();
-const [formData, setFormData] = useState<TenantFormData>(initialFormData);
-const [errors, setErrors] = useState<Partial<Record<keyof TenantFormData, string>>>({});
+const [formData, setFormData] = useState<OrganizationFormData>(initialFormData);
+const [errors, setErrors] = useState<Partial<Record<keyof OrganizationFormData, string>>>({});
 const [submitError, setSubmitError] = useState<string | null>(null);
-const [createTenant, { isLoading }] = useCreateTenantMutation();
+const [createOrganization, { isLoading }] = useCreateOrganizationMutation();
 
-const handleChange = (field: keyof TenantFormData, value: string) => {
+const handleChange = (field: keyof OrganizationFormData, value: string) => {
 setFormData((prev) => ({ ...prev, [field]: value }));
 if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
 };
 
 const validate = (): boolean => {
-const newErrors: Partial<Record<keyof TenantFormData, string>> = {};
-if (!formData.name.trim()) newErrors.name = "Tenant name is required";
-else if (formData.name.trim().length < 2) newErrors.name = "Tenant name must be at least 2 characters";
+const newErrors: Partial<Record<keyof OrganizationFormData, string>> = {};
+if (!formData.name.trim()) newErrors.name = "Organization name is required";
+else if (formData.name.trim().length < 2) newErrors.name = "Organization name must be at least 2 characters";
 if (formData.slug && !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(formData.slug)) {
 newErrors.slug = "Only lowercase letters, numbers and hyphens allowed";
 }
@@ -1481,7 +1481,7 @@ e.preventDefault();
 setSubmitError(null);
 if (!validate()) return;
 try {
-await createTenant({
+await createOrganization({
 name: formData.name.trim(),
 ...(formData.slug.trim() ? { slug: formData.slug.trim() } : {}),
 ...(formData.primaryContactName.trim() ? { primaryContactName: formData.primaryContactName.trim() } : {}),
@@ -1492,7 +1492,7 @@ locale: formData.locale,
 ...(formData.website.trim() ? { website: formData.website.trim() } : {}),
 ...(formData.notes.trim() ? { notes: formData.notes.trim() } : {}),
 }).unwrap();
-navigate("/saas-admin/tenants/all-tenants");
+navigate("/saas-admin/organizations/all-organizations");
 } catch (error) {
 setSubmitError(apiErrorMessage(error));
 }
@@ -1500,17 +1500,17 @@ setSubmitError(apiErrorMessage(error));
 
 return (
 <SaasAdminScreen
-title="Create Tenant"
+title="Create Organization"
 description="Register a new organization on the platform."
-backTo="/saas-admin/tenants/all-tenants"
-backLabel="Back to All Tenants"
+backTo="/saas-admin/organizations/all-organizations"
+backLabel="Back to All Organizations"
 breadcrumbs={[
 { label: "SaaS Admin" },
-{ label: "Tenant Management", href: "/saas-admin/tenants/all-tenants" },
-{ label: "Create Tenant" },
+{ label: "Organization Management", href: "/saas-admin/organizations/all-organizations" },
+{ label: "Create Organization" },
 ]}
 actions={
-<Button onClick={handleSubmit} loading={isLoading}><Save className="h-4 w-4 mr-2" /> Create Tenant</Button>
+<Button onClick={handleSubmit} loading={isLoading}><Save className="h-4 w-4 mr-2" /> Create Organization</Button>
 } >
 <form onSubmit={handleSubmit} className="max-w-2xl space-y-6" noValidate>
 {submitError ? (
@@ -1520,7 +1520,7 @@ actions={
         <section className="rounded-xl border border-slate-200 bg-white p-6">
           <h3 className="text-lg font-semibold text-slate-900 mb-4">Organization</h3>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Tenant Name" htmlFor="name">
+            <Field label="Organization Name" htmlFor="name">
               <Input id="name" value={formData.name} onChange={(e) => handleChange("name", e.target.value)} placeholder="Acme Corporation" required />
               {errors.name ? <p className="mt-1 text-xs text-red-600">{errors.name}</p> : null}
             </Field>
@@ -1567,17 +1567,17 @@ actions={
           </div>
           <div className="mt-4">
             <Field label="Notes" htmlFor="notes">
-              <Textarea id="notes" value={formData.notes} onChange={(e) => handleChange("notes", e.target.value)} rows={3} placeholder="Internal notes about this tenant" />
+              <Textarea id="notes" value={formData.notes} onChange={(e) => handleChange("notes", e.target.value)} rows={3} placeholder="Internal notes about this organization" />
             </Field>
           </div>
         </section>
 
         <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
-          <Button type="button" variant="ghost" onClick={() => navigate("/saas-admin/tenants/all-tenants")}>
+          <Button type="button" variant="ghost" onClick={() => navigate("/saas-admin/organizations/all-organizations")}>
             <ArrowLeft className="h-4 w-4 mr-2" />
             Cancel
           </Button>
-          <Button type="submit" loading={isLoading}><Save className="h-4 w-4 mr-2" /> Create Tenant</Button>
+          <Button type="submit" loading={isLoading}><Save className="h-4 w-4 mr-2" /> Create Organization</Button>
         </div>
       </form>
     </SaasAdminScreen>
@@ -1585,7 +1585,7 @@ actions={
 );
 }
 
-### 4.3 TenantDetailsScreen.tsx (`/Users/lalitpatidar/Downloads/osTicket/frontend/src/screens/saas-admin/tenants/tenant-details/TenantDetailsScreen.tsx`)
+### 4.3 OrganizationDetailsScreen.tsx (`/Users/lalitpatidar/Downloads/osTicket/frontend/src/screens/saas-admin/organizations/organization-details/OrganizationDetailsScreen.tsx`)
 
 import { useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -1596,13 +1596,13 @@ import { StatusBadge, StatCard, DataTable, ConfirmDialog } from "@/screens/saas-
 import type { StatusVariant } from "@/screens/saas-admin/components/ui";
 import { cn } from "@utils/cn";
 import {
-useGetTenantQuery,
-useTenantOverviewQuery,
-useTenantUsersQuery,
-useTenantHealthQuery,
-useTenantActivityQuery,
-useSuspendTenantMutation,
-useReactivateTenantMutation,
+useGetOrganizationQuery,
+useOrganizationOverviewQuery,
+useOrganizationUsersQuery,
+useOrganizationHealthQuery,
+useOrganizationActivityQuery,
+useSuspendOrganizationMutation,
+useReactivateOrganizationMutation,
 } from "@services/saasadmin";
 import type { ApiRecord } from "@services/saasadmin";
 
@@ -1632,51 +1632,51 @@ function fmt(value: unknown): string {
 return value ? new Date(String(value)).toLocaleString() : "—";
 }
 
-export function TenantDetailsScreen() {
-const { tenantId } = useParams<{ tenantId: string }>();
+export function OrganizationDetailsScreen() {
+const { organizationId } = useParams<{ organizationId: string }>();
 const navigate = useNavigate();
 const [activeTab, setActiveTab] = useState<TabKey>("overview");
 const [dialog, setDialog] = useState<"suspend" | "reactivate" | null>(null);
 const [dialogBusy, setDialogBusy] = useState(false);
 
-const tenantQuery = useGetTenantQuery(tenantId ?? "", { skip: !tenantId });
-const overviewQuery = useTenantOverviewQuery(tenantId ?? "", { skip: !tenantId });
-const usersQuery = useTenantUsersQuery({ tenantId: tenantId ?? "", limit: 100 }, { skip: !tenantId || activeTab !== "users" });
-const healthQuery = useTenantHealthQuery(tenantId ?? "", { skip: !tenantId || activeTab !== "health" });
-const activityQuery = useTenantActivityQuery({ tenantId: tenantId ?? "", limit: 50 }, { skip: !tenantId || activeTab !== "activity" });
-const [suspendTenant] = useSuspendTenantMutation();
-const [reactivateTenant] = useReactivateTenantMutation();
+const organizationQuery = useGetOrganizationQuery(organizationId ?? "", { skip: !organizationId });
+const overviewQuery = useOrganizationOverviewQuery(organizationId ?? "", { skip: !organizationId });
+const usersQuery = useOrganizationUsersQuery({ organizationId: organizationId ?? "", limit: 100 }, { skip: !organizationId || activeTab !== "users" });
+const healthQuery = useOrganizationHealthQuery(organizationId ?? "", { skip: !organizationId || activeTab !== "health" });
+const activityQuery = useOrganizationActivityQuery({ organizationId: organizationId ?? "", limit: 50 }, { skip: !organizationId || activeTab !== "activity" });
+const [suspendOrganization] = useSuspendOrganizationMutation();
+const [reactivateOrganization] = useReactivateOrganizationMutation();
 
-const tenant = tenantQuery.data?.data as ApiRecord | undefined;
+const organization = organizationQuery.data?.data as ApiRecord | undefined;
 const overview = overviewQuery.data?.data as ApiRecord | undefined;
-const status = String(tenant?.status ?? "");
+const status = String(organization?.status ?? "");
 
-if (tenantQuery.isLoading) {
+if (organizationQuery.isLoading) {
 return (
-<SaasAdminScreen title="Tenant" description="Loading tenant…" backTo="/saas-admin/tenants/all-tenants" backLabel="Back to All Tenants" breadcrumbs={[{ label: "SaaS Admin" }, { label: "Tenant Management" }, { label: "All Tenants", href: "/saas-admin/tenants/all-tenants" }, { label: "Tenant" }]}>
-<p className="text-sm text-slate-500">Loading tenant…</p>
+<SaasAdminScreen title="Organization" description="Loading organization…" backTo="/saas-admin/organizations/all-organizations" backLabel="Back to All Organizations" breadcrumbs={[{ label: "SaaS Admin" }, { label: "Organization Management" }, { label: "All Organizations", href: "/saas-admin/organizations/all-organizations" }, { label: "Organization" }]}>
+<p className="text-sm text-slate-500">Loading organization…</p>
 </SaasAdminScreen>
 );
 }
 
-if (tenantQuery.isError || !tenant) {
+if (organizationQuery.isError || !organization) {
 return (
-<SaasAdminScreen title="Tenant" description="Tenant details" backTo="/saas-admin/tenants/all-tenants" backLabel="Back to All Tenants" breadcrumbs={[{ label: "SaaS Admin" }, { label: "Tenant Management" }, { label: "All Tenants", href: "/saas-admin/tenants/all-tenants" }, { label: "Tenant" }]}>
-<ErrorState message="Could not load this tenant." />
+<SaasAdminScreen title="Organization" description="Organization details" backTo="/saas-admin/organizations/all-organizations" backLabel="Back to All Organizations" breadcrumbs={[{ label: "SaaS Admin" }, { label: "Organization Management" }, { label: "All Organizations", href: "/saas-admin/organizations/all-organizations" }, { label: "Organization" }]}>
+<ErrorState message="Could not load this organization." />
 </SaasAdminScreen>
 );
 }
 
-const name = String(tenant.name ?? "Tenant");
+const name = String(organization.name ?? "Organization");
 
 const handleConfirm = async () => {
-if (!tenantId) return;
+if (!organizationId) return;
 if (dialog === "suspend") {
-const reason = window.prompt("Provide a reason for suspending this tenant:", "Suspended from the platform admin console.");
+const reason = window.prompt("Provide a reason for suspending this organization:", "Suspended from the platform admin console.");
 if (!reason || reason.trim().length < 4) return;
 setDialogBusy(true);
 try {
-await suspendTenant({ tenantId, body: { reason: reason.trim() } }).unwrap();
+await suspendOrganization({ organizationId, body: { reason: reason.trim() } }).unwrap();
 setDialog(null);
 } finally {
 setDialogBusy(false);
@@ -1684,7 +1684,7 @@ setDialogBusy(false);
 } else if (dialog === "reactivate") {
 setDialogBusy(true);
 try {
-await reactivateTenant(tenantId).unwrap();
+await reactivateOrganization(organizationId).unwrap();
 setDialog(null);
 } finally {
 setDialogBusy(false);
@@ -1698,8 +1698,8 @@ const recentEvents = Number((overview?.operational as ApiRecord | undefined)?.re
 return (
 <div className="space-y-6">
 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-<StatCard label="Users" value={countOf(tenant, "memberships")} icon={<Users className="h-6 w-6" />} color="info" />
-<StatCard label="Domains" value={countOf(tenant, "domains")} icon={<LinkIcon className="h-6 w-6" />} color="info" />
+<StatCard label="Users" value={countOf(organization, "memberships")} icon={<Users className="h-6 w-6" />} color="info" />
+<StatCard label="Domains" value={countOf(organization, "domains")} icon={<LinkIcon className="h-6 w-6" />} color="info" />
 <StatCard label="Enabled Services" value={enabledServices} icon={<ShieldCheck className="h-6 w-6" />} color="success" />
 <StatCard label="Activity (7d)" value={recentEvents} icon={<Activity className="h-6 w-6" />} color="warning" />
 </div>
@@ -1708,24 +1708,24 @@ return (
           <section className="rounded-xl border border-slate-200 bg-white p-6">
             <h3 className="text-lg font-semibold text-slate-900 mb-4">Organization</h3>
             <dl className="space-y-3 text-sm">
-              <div className="flex justify-between"><dt className="text-slate-500">Slug</dt><dd className="font-mono">{String(tenant.slug ?? "—")}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Slug</dt><dd className="font-mono">{String(organization.slug ?? "—")}</dd></div>
               <div className="flex justify-between"><dt className="text-slate-500">Status</dt><dd><StatusBadge status={status} variant={statusVariant[status] ?? "default"} /></dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Provisioning</dt><dd className="font-medium">{String(tenant.provisioningStatus ?? "—")}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Industry</dt><dd className="font-medium">{String(tenant.industry ?? "—")}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Timezone</dt><dd className="font-medium">{String(tenant.timezone ?? "—")}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Locale</dt><dd className="font-medium">{String(tenant.locale ?? "—")}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Created</dt><dd className="font-medium">{fmt(tenant.createdAt)}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Updated</dt><dd className="font-medium">{fmt(tenant.updatedAt)}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Provisioning</dt><dd className="font-medium">{String(organization.provisioningStatus ?? "—")}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Industry</dt><dd className="font-medium">{String(organization.industry ?? "—")}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Timezone</dt><dd className="font-medium">{String(organization.timezone ?? "—")}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Locale</dt><dd className="font-medium">{String(organization.locale ?? "—")}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Created</dt><dd className="font-medium">{fmt(organization.createdAt)}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Updated</dt><dd className="font-medium">{fmt(organization.updatedAt)}</dd></div>
             </dl>
           </section>
 
           <section className="rounded-xl border border-slate-200 bg-white p-6">
             <h3 className="text-lg font-semibold text-slate-900 mb-4">Primary Contact</h3>
             <dl className="space-y-3 text-sm">
-              <div className="flex justify-between"><dt className="text-slate-500">Name</dt><dd className="font-medium">{String(tenant.primaryContactName ?? "—")}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Email</dt><dd className="font-medium">{String(tenant.primaryContactEmail ?? "—")}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Website</dt><dd className="font-medium">{String(tenant.website ?? "—")}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Notes</dt><dd className="font-medium max-w-xs text-right">{String(tenant.notes ?? "—")}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Name</dt><dd className="font-medium">{String(organization.primaryContactName ?? "—")}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Email</dt><dd className="font-medium">{String(organization.primaryContactEmail ?? "—")}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Website</dt><dd className="font-medium">{String(organization.website ?? "—")}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Notes</dt><dd className="font-medium max-w-xs text-right">{String(organization.notes ?? "—")}</dd></div>
             </dl>
           </section>
         </div>
@@ -1733,17 +1733,17 @@ return (
         <section className="rounded-xl border border-slate-200 bg-white p-6">
           <h3 className="text-lg font-semibold text-slate-900 mb-4">Quick Actions</h3>
           <div className="flex flex-wrap gap-2">
-            <Link to={`/saas-admin/tenants/configuration/${tenantId}`}>
-              <Button variant="outline" className="gap-2"><Settings className="h-4 w-4" /> Configure Tenant</Button>
+            <Link to={`/saas-admin/organizations/configuration/${organizationId}`}>
+              <Button variant="outline" className="gap-2"><Settings className="h-4 w-4" /> Configure Organization</Button>
             </Link>
             {status === "ACTIVE" && (
               <Button variant="outline" className="gap-2 text-red-600 hover:bg-red-50" onClick={() => setDialog("suspend")}>
-                <PauseCircle className="h-4 w-4" /> Suspend Tenant
+                <PauseCircle className="h-4 w-4" /> Suspend Organization
               </Button>
             )}
             {status === "SUSPENDED" && (
               <Button variant="outline" className="gap-2 text-emerald-600 hover:bg-emerald-50" onClick={() => setDialog("reactivate")}>
-                <PlayCircle className="h-4 w-4" /> Reactivate Tenant
+                <PlayCircle className="h-4 w-4" /> Reactivate Organization
               </Button>
             )}
           </div>
@@ -1774,14 +1774,14 @@ const columns = [
 { key: "lastLoginAt", header: "Last Login", render: (r: typeof rows[number]) => <span className="text-sm text-slate-700">{r.lastLoginAt ? new Date(r.lastLoginAt).toLocaleString() : "Never"}</span> },
 ];
 return usersQuery.isError ? (
-<ErrorState message="Could not load tenant users." />
+<ErrorState message="Could not load organization users." />
 ) : (
-<DataTable columns={columns} rows={rows} rowKey={(r) => r.id} loading={usersQuery.isLoading} emptyTitle="No users" emptyDescription="This tenant has no members." />
+<DataTable columns={columns} rows={rows} rowKey={(r) => r.id} loading={usersQuery.isLoading} emptyTitle="No users" emptyDescription="This organization has no members." />
 );
 };
 
 const renderHealth = () => {
-if (healthQuery.isError) return <ErrorState message="Could not load tenant health." />;
+if (healthQuery.isError) return <ErrorState message="Could not load organization health." />;
 const health = healthQuery.data?.data as ApiRecord | undefined;
 const checks = (health?.checks ?? []) as ApiRecord[];
 if (healthQuery.isLoading) return <p className="text-sm text-slate-500">Loading health…</p>;
@@ -1824,9 +1824,9 @@ const columns = [
 { key: "outcome", header: "Outcome", render: (r: typeof rows[number]) => <StatusBadge status={r.outcome} variant={r.outcome === "success" ? "active" : "default"} size="sm" /> },
 ];
 return activityQuery.isError ? (
-<ErrorState message="Could not load tenant activity." />
+<ErrorState message="Could not load organization activity." />
 ) : (
-<DataTable columns={columns} rows={rows} rowKey={(r) => r.id} loading={activityQuery.isLoading} emptyTitle="No activity" emptyDescription="No audit events recorded for this tenant." />
+<DataTable columns={columns} rows={rows} rowKey={(r) => r.id} loading={activityQuery.isLoading} emptyTitle="No activity" emptyDescription="No audit events recorded for this organization." />
 );
 };
 
@@ -1834,22 +1834,22 @@ return (
 <SaasAdminScreen
 title={name}
 description={`Status: ${status || "unknown"}`}
-backTo="/saas-admin/tenants/all-tenants"
-backLabel="Back to All Tenants"
+backTo="/saas-admin/organizations/all-organizations"
+backLabel="Back to All Organizations"
 breadcrumbs={[
 { label: "SaaS Admin" },
-{ label: "Tenant Management" },
-{ label: "All Tenants", href: "/saas-admin/tenants/all-tenants" },
+{ label: "Organization Management" },
+{ label: "All Organizations", href: "/saas-admin/organizations/all-organizations" },
 { label: name },
 ]}
 actions={
 <div className="flex gap-2">
-<Button variant="outline" onClick={() => navigate(`/saas-admin/tenants/configuration/${tenantId}`)}><Edit className="h-4 w-4 mr-2" /> Configure</Button>
+<Button variant="outline" onClick={() => navigate(`/saas-admin/organizations/configuration/${organizationId}`)}><Edit className="h-4 w-4 mr-2" /> Configure</Button>
 {status === "ACTIVE" && <Button variant="outline" onClick={() => setDialog("suspend")} className="text-red-600 hover:bg-red-50"><PauseCircle className="h-4 w-4 mr-2" /> Suspend</Button>}
 {status === "SUSPENDED" && <Button variant="outline" onClick={() => setDialog("reactivate")} className="text-emerald-600 hover:bg-emerald-50"><PlayCircle className="h-4 w-4 mr-2" /> Reactivate</Button>}
 </div>
 } >
-<nav aria-label="Tenant tabs" className="mb-6 border-b border-slate-200">
+<nav aria-label="Organization tabs" className="mb-6 border-b border-slate-200">
 <ul className="flex flex-wrap gap-1 -mb-px">
 {TABS.map((tab) => (
 <li key={tab.key}>
@@ -1880,11 +1880,11 @@ activeTab === tab.key
         onClose={() => setDialog(null)}
         onConfirm={handleConfirm}
         loading={dialogBusy}
-        title={dialog === "suspend" ? "Suspend Tenant" : "Reactivate Tenant"}
+        title={dialog === "suspend" ? "Suspend Organization" : "Reactivate Organization"}
         message={
           dialog === "suspend"
-            ? `Are you sure you want to suspend "${name}"? This will block user sign-in and new work creation for this tenant.`
-            : `Are you sure you want to reactivate "${name}"? This will restore tenant capabilities per platform policy.`
+            ? `Are you sure you want to suspend "${name}"? This will block user sign-in and new work creation for this organization.`
+            : `Are you sure you want to reactivate "${name}"? This will restore organization capabilities per platform policy.`
         }
         confirmLabel={dialog === "suspend" ? "Suspend" : "Reactivate"}
         variant={dialog === "suspend" ? "danger" : "info"}
@@ -1894,14 +1894,14 @@ activeTab === tab.key
 );
 }
 
-### 4.4 TenantConfigurationScreen.tsx (`/Users/lalitpatidar/Downloads/osTicket/frontend/src/screens/saas-admin/tenants/tenant-configuration/TenantConfigurationScreen.tsx`)
+### 4.4 OrganizationConfigurationScreen.tsx (`/Users/lalitpatidar/Downloads/osTicket/frontend/src/screens/saas-admin/organizations/organization-configuration/OrganizationConfigurationScreen.tsx`)
 
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Save, RotateCcw } from "lucide-react";
 import { SaasAdminScreen } from "@/screens/saas-admin/components/SaasAdminScreen";
 import { Button, Field, Input, Select, Textarea, ErrorState } from "@components/common/ui";
-import { useGetTenantQuery, useUpdateTenantMutation } from "@services/saasadmin";
+import { useGetOrganizationQuery, useUpdateOrganizationMutation } from "@services/saasadmin";
 import { apiErrorMessage } from "@services/http";
 import type { ApiRecord } from "@services/saasadmin";
 
@@ -1930,35 +1930,35 @@ locale: "en-US",
 const timezones = ["UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "Europe/Paris", "Asia/Tokyo", "Asia/Singapore", "Australia/Sydney"];
 const locales = ["en-US", "en-GB", "fr-FR", "de-DE", "es-ES", "ja-JP", "zh-CN", "pt-BR"];
 
-function toForm(tenant: ApiRecord): ConfigForm {
+function toForm(organization: ApiRecord): ConfigForm {
 return {
-name: String(tenant.name ?? ""),
-industry: String(tenant.industry ?? ""),
-website: String(tenant.website ?? ""),
-notes: String(tenant.notes ?? ""),
-primaryContactName: String(tenant.primaryContactName ?? ""),
-primaryContactEmail: String(tenant.primaryContactEmail ?? ""),
-timezone: String(tenant.timezone ?? "UTC"),
-locale: String(tenant.locale ?? "en-US"),
+name: String(organization.name ?? ""),
+industry: String(organization.industry ?? ""),
+website: String(organization.website ?? ""),
+notes: String(organization.notes ?? ""),
+primaryContactName: String(organization.primaryContactName ?? ""),
+primaryContactEmail: String(organization.primaryContactEmail ?? ""),
+timezone: String(organization.timezone ?? "UTC"),
+locale: String(organization.locale ?? "en-US"),
 };
 }
 
-export function TenantConfigurationScreen() {
-const { tenantId } = useParams<{ tenantId: string }>();
+export function OrganizationConfigurationScreen() {
+const { organizationId } = useParams<{ organizationId: string }>();
 const navigate = useNavigate();
-const tenantQuery = useGetTenantQuery(tenantId ?? "", { skip: !tenantId });
-const [updateTenant, { isLoading: saving }] = useUpdateTenantMutation();
+const organizationQuery = useGetOrganizationQuery(organizationId ?? "", { skip: !organizationId });
+const [updateOrganization, { isLoading: saving }] = useUpdateOrganizationMutation();
 
 const [form, setForm] = useState<ConfigForm>(emptyForm);
 const [errors, setErrors] = useState<Partial<Record<keyof ConfigForm, string>>>({});
 const [message, setMessage] = useState<string | null>(null);
 const [saveError, setSaveError] = useState<string | null>(null);
 
-const tenant = tenantQuery.data?.data as ApiRecord | undefined;
+const organization = organizationQuery.data?.data as ApiRecord | undefined;
 
 useEffect(() => {
-if (tenant) setForm(toForm(tenant));
-}, [tenant]);
+if (organization) setForm(toForm(organization));
+}, [organization]);
 
 const handleChange = (field: keyof ConfigForm, value: string) => {
 setForm((prev) => ({ ...prev, [field]: value }));
@@ -1968,8 +1968,8 @@ setMessage(null);
 
 const validate = (): boolean => {
 const next: Partial<Record<keyof ConfigForm, string>> = {};
-if (!form.name.trim()) next.name = "Tenant name is required";
-else if (form.name.trim().length < 2) next.name = "Tenant name must be at least 2 characters";
+if (!form.name.trim()) next.name = "Organization name is required";
+else if (form.name.trim().length < 2) next.name = "Organization name must be at least 2 characters";
 if (form.primaryContactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.primaryContactEmail)) {
 next.primaryContactEmail = "Invalid email format";
 }
@@ -1984,10 +1984,10 @@ const handleSave = async (e: React.FormEvent) => {
 e.preventDefault();
 setMessage(null);
 setSaveError(null);
-if (!tenantId || !validate()) return;
+if (!organizationId || !validate()) return;
 try {
-await updateTenant({
-tenantId,
+await updateOrganization({
+organizationId,
 body: {
 name: form.name.trim(),
 industry: form.industry.trim() || null,
@@ -1999,36 +1999,36 @@ timezone: form.timezone,
 locale: form.locale,
 },
 }).unwrap();
-setMessage("Tenant configuration saved.");
+setMessage("Organization configuration saved.");
 } catch (err) {
 setSaveError(apiErrorMessage(err));
 }
 };
 
-const title = tenant ? String(tenant.name) : "Tenant Configuration";
+const title = organization ? String(organization.name) : "Organization Configuration";
 
 return (
 <SaasAdminScreen
 title={title}
-description="Update the tenant's organization and regional settings."
-backTo="/saas-admin/tenants/all-tenants"
-backLabel="Back to All Tenants"
+description="Update the organization's organization and regional settings."
+backTo="/saas-admin/organizations/all-organizations"
+backLabel="Back to All Organizations"
 breadcrumbs={[
 { label: "SaaS Admin" },
-{ label: "Tenant Management" },
-{ label: "All Tenants", href: "/saas-admin/tenants/all-tenants" },
+{ label: "Organization Management" },
+{ label: "All Organizations", href: "/saas-admin/organizations/all-organizations" },
 { label: "Configuration" },
 ]}
 actions={
 <div className="flex gap-2">
-<Button variant="ghost" onClick={() => tenant && setForm(toForm(tenant))}><RotateCcw className="h-4 w-4 mr-2" /> Reset</Button>
+<Button variant="ghost" onClick={() => organization && setForm(toForm(organization))}><RotateCcw className="h-4 w-4 mr-2" /> Reset</Button>
 <Button onClick={handleSave} loading={saving}><Save className="h-4 w-4 mr-2" /> Save Changes</Button>
 </div>
 } >
-{tenantQuery.isLoading ? (
-<p className="text-sm text-slate-500">Loading tenant…</p>
-) : tenantQuery.isError || !tenant ? (
-<ErrorState message="Could not load this tenant." />
+{organizationQuery.isLoading ? (
+<p className="text-sm text-slate-500">Loading organization…</p>
+) : organizationQuery.isError || !organization ? (
+<ErrorState message="Could not load this organization." />
 ) : (
 <form onSubmit={handleSave} className="max-w-2xl space-y-6" noValidate>
 {message ? <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">{message}</div> : null}
@@ -2037,7 +2037,7 @@ actions={
           <section className="rounded-xl border border-slate-200 bg-white p-6">
             <h3 className="text-lg font-semibold text-slate-900 mb-4">Organization</h3>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Tenant Name" htmlFor="name">
+              <Field label="Organization Name" htmlFor="name">
                 <Input id="name" value={form.name} onChange={(e) => handleChange("name", e.target.value)} required />
                 {errors.name ? <p className="mt-1 text-xs text-red-600">{errors.name}</p> : null}
               </Field>
@@ -2086,7 +2086,7 @@ actions={
           </section>
 
           <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
-            <Button type="button" variant="ghost" onClick={() => navigate("/saas-admin/tenants/all-tenants")}>Cancel</Button>
+            <Button type="button" variant="ghost" onClick={() => navigate("/saas-admin/organizations/all-organizations")}>Cancel</Button>
             <Button type="submit" loading={saving}><Save className="h-4 w-4 mr-2" /> Save Changes</Button>
           </div>
         </form>
@@ -2096,7 +2096,7 @@ actions={
 );
 }
 
-### 4.5 TenantStatusScreen.tsx (`/Users/lalitpatidar/Downloads/osTicket/frontend/src/screens/saas-admin/tenants/tenant-status/TenantStatusScreen.tsx`)
+### 4.5 OrganizationStatusScreen.tsx (`/Users/lalitpatidar/Downloads/osTicket/frontend/src/screens/saas-admin/organizations/organization-status/OrganizationStatusScreen.tsx`)
 
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -2106,19 +2106,19 @@ import { DataTable, SearchFilters, Pagination, ConfirmDialog, StatusBadge, StatC
 import type { StatusVariant } from "@/screens/saas-admin/components/ui";
 import { ErrorState } from "@components/common/ui";
 import {
-useListTenantsQuery,
-useSuspendTenantMutation,
-useReactivateTenantMutation,
+useListOrganizationsQuery,
+useSuspendOrganizationMutation,
+useReactivateOrganizationMutation,
 } from "@services/saasadmin";
 import type { ApiRecord } from "@services/saasadmin";
 
-type TenantStatus = "active" | "pending" | "suspended" | "archived" | "failed";
+type OrganizationStatus = "active" | "pending" | "suspended" | "archived" | "failed";
 
 interface StatusRow {
 id: string;
 name: string;
 slug: string;
-status: TenantStatus;
+status: OrganizationStatus;
 provisioningStatus: string;
 suspendedAt: string;
 suspendedReason: string;
@@ -2134,7 +2134,7 @@ const statusOptions = [
 { value: "FAILED", label: "Failed" },
 ];
 
-const statusVariant: Record<TenantStatus, StatusVariant> = {
+const statusVariant: Record<OrganizationStatus, StatusVariant> = {
 active: "active",
 pending: "pending",
 suspended: "suspended",
@@ -2142,7 +2142,7 @@ archived: "archived",
 failed: "disabled",
 };
 
-function mapStatus(raw: unknown): TenantStatus {
+function mapStatus(raw: unknown): OrganizationStatus {
 switch (String(raw ?? "").toUpperCase()) {
 case "ACTIVE": return "active";
 case "SUSPENDED": return "suspended";
@@ -2155,7 +2155,7 @@ default: return "pending";
 function mapRow(row: ApiRecord): StatusRow {
 return {
 id: String(row.id),
-name: String(row.name ?? "Unnamed tenant"),
+name: String(row.name ?? "Unnamed organization"),
 slug: String(row.slug ?? ""),
 status: mapStatus(row.status),
 provisioningStatus: String(row.provisioningStatus ?? "NOT_STARTED"),
@@ -2166,11 +2166,11 @@ createdAt: row.createdAt ? String(row.createdAt) : "",
 };
 }
 
-export function TenantStatusScreen() {
+export function OrganizationStatusScreen() {
 const navigate = useNavigate();
-const { data, isLoading, isError } = useListTenantsQuery({ limit: 100 });
-const [suspendTenant] = useSuspendTenantMutation();
-const [reactivateTenant] = useReactivateTenantMutation();
+const { data, isLoading, isError } = useListOrganizationsQuery({ limit: 100 });
+const [suspendOrganization] = useSuspendOrganizationMutation();
+const [reactivateOrganization] = useReactivateOrganizationMutation();
 
 const [searchQuery, setSearchQuery] = useState("");
 const [statusFilter, setStatusFilter] = useState<string>("");
@@ -2202,7 +2202,7 @@ const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
 const columns = [
 {
 key: "name",
-header: "Tenant",
+header: "Organization",
 render: (row: StatusRow) => (
 <div>
 <p className="font-medium text-slate-900">{row.name}</p>
@@ -2219,7 +2219,7 @@ sortable: true,
 ];
 
 const actions = [
-{ label: "View", icon: <Eye className="h-3.5 w-3.5" />, onClick: (row: StatusRow) => navigate(`/saas-admin/tenants/details/${row.id}`) },
+{ label: "View", icon: <Eye className="h-3.5 w-3.5" />, onClick: (row: StatusRow) => navigate(`/saas-admin/organizations/details/${row.id}`) },
 {
 label: "Suspend",
 icon: <PauseCircle className="h-3.5 w-3.5" />,
@@ -2239,11 +2239,11 @@ const handleConfirm = async () => {
 const row = dialog.row;
 if (!row) return;
 if (dialog.action === "suspend") {
-const reason = window.prompt("Provide a reason for suspending this tenant:", "Suspended from the platform admin console.");
+const reason = window.prompt("Provide a reason for suspending this organization:", "Suspended from the platform admin console.");
 if (!reason || reason.trim().length < 4) return;
 setDialogBusy(true);
 try {
-await suspendTenant({ tenantId: row.id, body: { reason: reason.trim() } }).unwrap();
+await suspendOrganization({ organizationId: row.id, body: { reason: reason.trim() } }).unwrap();
 setDialog({ row: null, action: "suspend" });
 } finally {
 setDialogBusy(false);
@@ -2251,7 +2251,7 @@ setDialogBusy(false);
 } else {
 setDialogBusy(true);
 try {
-await reactivateTenant(row.id).unwrap();
+await reactivateOrganization(row.id).unwrap();
 setDialog({ row: null, action: "suspend" });
 } finally {
 setDialogBusy(false);
@@ -2261,12 +2261,12 @@ setDialogBusy(false);
 
 return (
 <SaasAdminScreen
-title="Tenant Status & Suspension"
-description="View tenant lifecycle status and manage suspensions."
+title="Organization Status & Suspension"
+description="View organization lifecycle status and manage suspensions."
 breadcrumbs={[
 { label: "SaaS Admin" },
-{ label: "Tenant Management" },
-{ label: "Tenant Status" },
+{ label: "Organization Management" },
+{ label: "Organization Status" },
 ]} >
 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
 <StatCard label="Active" value={rows.filter((r) => r.status === "active").length} color="success" icon={<CheckCircle className="h-6 w-6" />} />
@@ -2278,7 +2278,7 @@ breadcrumbs={[
       <SearchFilters
         searchValue={searchQuery}
         onSearchChange={(value) => { setSearchQuery(value); setCurrentPage(1); }}
-        placeholder="Search by tenant or suspension reason..."
+        placeholder="Search by organization or suspension reason..."
         filters={[{ key: "status", label: "Status", type: "select", options: statusOptions }]}
         filterValues={{ status: statusFilter }}
         onFilterChange={(key, value) => { if (key === "status") { setStatusFilter(value as string); setCurrentPage(1); } }}
@@ -2286,7 +2286,7 @@ breadcrumbs={[
       />
 
       {isError ? (
-        <ErrorState message="Could not load tenant statuses." />
+        <ErrorState message="Could not load organization statuses." />
       ) : (
         <>
           <DataTable
@@ -2294,9 +2294,9 @@ breadcrumbs={[
             rows={paginated}
             rowKey={(row) => row.id}
             loading={isLoading}
-            onRowClick={(row) => navigate(`/saas-admin/tenants/details/${row.id}`)}
+            onRowClick={(row) => navigate(`/saas-admin/organizations/details/${row.id}`)}
             actions={actions}
-            emptyTitle="No tenants found"
+            emptyTitle="No organizations found"
             emptyDescription="Try adjusting your search or filters"
           />
 
@@ -2316,11 +2316,11 @@ breadcrumbs={[
         onClose={() => setDialog({ row: null, action: "suspend" })}
         onConfirm={handleConfirm}
         loading={dialogBusy}
-        title={dialog.action === "suspend" ? "Suspend Tenant" : "Reactivate Tenant"}
+        title={dialog.action === "suspend" ? "Suspend Organization" : "Reactivate Organization"}
         message={
           dialog.action === "suspend"
-            ? `Are you sure you want to suspend "${dialog.row?.name}"? This will block user sign-in and new work creation for this tenant.`
-            : `Are you sure you want to reactivate "${dialog.row?.name}"? This will restore tenant capabilities per platform policy.`
+            ? `Are you sure you want to suspend "${dialog.row?.name}"? This will block user sign-in and new work creation for this organization.`
+            : `Are you sure you want to reactivate "${dialog.row?.name}"? This will restore organization capabilities per platform policy.`
         }
         confirmLabel={dialog.action === "suspend" ? "Suspend" : "Reactivate"}
         variant={dialog.action === "suspend" ? "danger" : "info"}
@@ -4027,7 +4027,7 @@ actions={
 );
 }
 
-### 5.8 PermissionsManagementScreen.tsx (`/Users/lalitpatidar/Downloads/osTicket/frontend/src/screens/saas-admin/staff-management/permissions-management/PermissionsManagementScreen.tsx`)
+### 5.8 RolePermissionMatrixScreen.tsx (`/Users/lalitpatidar/Downloads/osTicket/frontend/src/screens/saas-admin/staff-management/permissions-management/RolePermissionMatrixScreen.tsx`)
 
 import { useEffect, useMemo, useState } from "react";
 import { Save, Shield, Search } from "lucide-react";
@@ -4053,7 +4053,7 @@ module: string;
 items: PermissionItem[];
 }
 
-export function PermissionsManagementScreen() {
+export function RolePermissionMatrixScreen() {
 const rolesQuery = useListRolesQuery({ limit: 100 });
 const groupsQuery = usePermissionGroupsQuery();
 
@@ -5301,15 +5301,13 @@ stats: [
 
 **Path:** `/Users/lalitpatidar/Downloads/osTicket/frontend/src/screens/saas-admin/resources/integrationsApi.tsx`
 
-import { Network, KeyRound, Globe, ClipboardList } from "lucide-react";
+import { Network, Globe, ClipboardList } from "lucide-react";
 import { asQueryHook, asMutationHook, VARIANT_FROM_STATUS } from "../components/resource/types";
 import type { ResourceListConfig, ConfigPanelConfig } from "../components/resource/types";
 import { textCol, statusCol, dateCol } from "./columns";
 import {
 useListIntegrationsQuery,
 useCreateIntegrationMutation,
-useListApiKeysQuery,
-useCreateApiKeyMutation,
 useListWebhooksQuery,
 useCreateWebhookMutation,
 useGetSecuritySettingsQuery,
@@ -5365,38 +5363,6 @@ stats: [
 ],
 },
 {
-path: "/saas-admin/integrations-api/api-keys",
-title: "API Keys",
-description: "Platform API keys with scoped access and rotation.",
-sectionLabel: SECTION,
-rowId: "keyId",
-source: { kind: "api", useList: asQueryHook(useListApiKeysQuery) },
-columns: [
-textCol("name", "Name"),
-{ key: "keyPrefix", header: "Key Prefix", render: (r) => <span className="font-mono text-xs">{String(r.keyPrefix ?? "—")}</span> },
-textCol("scopes", "Scopes"),
-dateCol("lastUsedAt", "Last Used"),
-dateCol("expiresAt", "Expires"),
-textCol("revokedAt", "Revoked"),
-],
-searchable: (r) => `${r.name} ${r.keyPrefix}`,
-create: {
-title: "Create API Key",
-description: "The secret is shown once after creation.",
-fields: [
-{ key: "name", label: "Name", type: "text", required: true },
-{ key: "scopes", label: "Scopes", type: "text", help: "Comma-separated scopes" },
-{ key: "tenantId", label: "Tenant (optional)", type: "text" },
-],
-useCreate: asMutationHook(useCreateApiKeyMutation),
-successMessage: "API key created.",
-},
-stats: [
-{ key: "total", label: "API Keys", compute: (rows) => rows.length, icon: <KeyRound className="h-5 w-5" /> },
-{ key: "active", label: "Active", compute: (rows) => rows.filter((r) => !r.revokedAt).length, color: "success", icon: <KeyRound className="h-5 w-5" /> },
-],
-},
-{
 path: "/saas-admin/integrations-api/webhooks",
 title: "Webhooks",
 description: "Outbound webhook subscriptions with delivery retries.",
@@ -5425,24 +5391,6 @@ successMessage: "Webhook created.",
 stats: [
 { key: "total", label: "Webhooks", compute: (rows) => rows.length, icon: <Globe className="h-5 w-5" /> },
 { key: "enabled", label: "Enabled", compute: (rows) => rows.filter((r) => r.isEnabled).length, color: "success", icon: <Globe className="h-5 w-5" /> },
-],
-},
-{
-path: "/saas-admin/integrations-api/oauth",
-title: "OAuth Applications",
-description: "API-key-backed applications that provision OAuth client access.",
-sectionLabel: SECTION,
-rowId: "keyId",
-source: { kind: "api", useList: asQueryHook(useListApiKeysQuery) },
-columns: [
-textCol("name", "Application"),
-{ key: "keyPrefix", header: "Client Prefix", render: (r) => <span className="font-mono text-xs">{String(r.keyPrefix ?? "—")}</span> },
-textCol("scopes", "Scopes"),
-dateCol("lastUsedAt", "Last Used"),
-],
-searchable: (r) => `${r.name} ${r.keyPrefix}`,
-stats: [
-{ key: "total", label: "Applications", compute: (rows) => rows.length, icon: <Network className="h-5 w-5" /> },
 ],
 },
 {
@@ -5531,8 +5479,8 @@ fields: [
 { key: "moduleKey", label: "Module", type: "text", readOnly: true },
 { key: "name", label: "Module Name", type: "text", readOnly: true },
 { key: "description", label: "Description", type: "textarea" },
-{ key: "isEnabled", label: "Enabled for tenants", type: "boolean", help: "Globally enable or disable this ITSM module." },
-{ key: "defaultSettings", label: "Default Settings", type: "textarea", help: "JSON default settings applied to new tenants." },
+{ key: "isEnabled", label: "Enabled for organizations", type: "boolean", help: "Globally enable or disable this ITSM module." },
+{ key: "defaultSettings", label: "Default Settings", type: "textarea", help: "JSON default settings applied to new organizations." },
 ],
 useGet: asQueryHook(() => useGetItsmModuleQuery(moduleKey)),
 useUpdate: asMutationHook(useUpdateItsmModuleMutation),
@@ -5935,8 +5883,8 @@ useGetLocalizationSettingsQuery,
 useUpdateLocalizationSettingsMutation,
 useGetMaintenanceQuery,
 useUpdateMaintenanceMutation,
-useListAllTenantDomainsQuery,
-useCreateTenantDomainMutation,
+useListAllOrganizationDomainsQuery,
+useCreateOrganizationDomainMutation,
 } from "@services/saasadmin";
 
 const SECTION = "Platform Settings";
@@ -5964,27 +5912,27 @@ stats: [
 {
 path: "/saas-admin/platform-settings/domains",
 title: "Custom Domains",
-description: "Custom domains provisioned for tenants.",
+description: "Custom domains provisioned for organizations.",
 sectionLabel: SECTION,
 rowId: "domain",
-source: { kind: "api", useList: asQueryHook(useListAllTenantDomainsQuery) },
+source: { kind: "api", useList: asQueryHook(useListAllOrganizationDomainsQuery) },
 columns: [
 { key: "domain", header: "Domain", render: (r) => <span className="text-sm font-medium text-slate-800">{String(r.domain ?? "—")}</span> },
-{ key: "tenant.name", header: "Tenant", render: (r) => <span className="text-sm text-slate-700">{String((r.tenant as { name?: string } | undefined)?.name ?? "—")}</span> },
+{ key: "organization.name", header: "Organization", render: (r) => <span className="text-sm text-slate-700">{String((r.organization as { name?: string } | undefined)?.name ?? "—")}</span> },
 statusCol("status", "Status", (r) => VARIANT_FROM_STATUS(String(r.status))),
 textCol("type", "Type"),
 dateCol("verifiedAt", "Verified"),
 dateCol("activatedAt", "Activated"),
 ],
-searchable: (r) => `${r.domain} ${(r.tenant as { name?: string } | undefined)?.name ?? ""}`,
+searchable: (r) => `${r.domain} ${(r.organization as { name?: string } | undefined)?.name ?? ""}`,
 create: {
 title: "Add Custom Domain",
 fields: [
 { key: "domain", label: "Domain", type: "text", required: true, placeholder: "portal.example.com", help: "Fully-qualified domain name to register." },
-{ key: "tenantId", label: "Tenant", type: "select", optionsSource: "tenants", required: true, help: "Domain is registered for the selected tenant." },
+{ key: "organizationId", label: "Organization", type: "select", optionsSource: "organizations", required: true, help: "Domain is registered for the selected organization." },
 ],
-useCreate: asMutationHook(useCreateTenantDomainMutation),
-buildBody: (values) => ({ tenantId: String(values.tenantId ?? ""), body: { domain: String(values.domain ?? "") } }),
+useCreate: asMutationHook(useCreateOrganizationDomainMutation),
+buildBody: (values) => ({ organizationId: String(values.organizationId ?? ""), body: { domain: String(values.domain ?? "") } }),
 },
 stats: [
 { key: "total", label: "Domains", compute: (rows) => rows.length, icon: <Globe className="h-5 w-5" /> },
@@ -6132,9 +6080,9 @@ stats: [
 ],
 },
 {
-path: "/saas-admin/reports-analytics/tenant-usage",
-title: "Tenant Usage Reports",
-description: "Generated tenant usage analytics report jobs.",
+path: "/saas-admin/reports-analytics/organization-usage",
+title: "Organization Usage Reports",
+description: "Generated organization usage analytics report jobs.",
 sectionLabel: SECTION,
 rowId: "runId",
 source: { kind: "api", useList: asQueryHook(useListReportRunsQuery) },
@@ -6478,7 +6426,7 @@ export const SERVICE_MANAGEMENT_LISTS: ResourceListConfig[] = [
 {
 path: "/saas-admin/service-management/catalog",
 title: "Service Catalog",
-description: "Global service catalog offered across tenants.",
+description: "Global service catalog offered across organizations.",
 sectionLabel: SECTION,
 rowId: "serviceId",
 source: { kind: "api", useList: asQueryHook(useListServicesQuery) },
@@ -6636,7 +6584,7 @@ export const SLA_MANAGEMENT_LISTS: ResourceListConfig[] = [
 {
 path: "/saas-admin/sla-management/policies",
 title: "SLA Policies",
-description: "Platform-wide SLA policies applied to tenant assignments.",
+description: "Platform-wide SLA policies applied to organization assignments.",
 sectionLabel: SECTION,
 rowId: "policyId",
 source: { kind: "api", useList: asQueryHook(useListSlaPoliciesQuery) },
@@ -6778,7 +6726,7 @@ export const SUPPORT_MANAGEMENT_LISTS: ResourceListConfig[] = [
 {
 path: "/saas-admin/support-management/tickets",
 title: "Support Tickets",
-description: "Platform-level support tickets raised across tenants.",
+description: "Platform-level support tickets raised across organizations.",
 sectionLabel: SECTION,
 rowId: "ticketId",
 source: { kind: "api", useList: asQueryHook(useListSupportTicketsQuery) },
@@ -7112,7 +7060,7 @@ stats: [
 {
 path: "/saas-admin/workflow-management/execution-history",
 title: "Execution History",
-description: "History of workflow executions across tenants.",
+description: "History of workflow executions across organizations.",
 sectionLabel: SECTION,
 rowId: "id",
 source: { kind: "api", useList: asQueryHook(useListWorkflowRunsQuery) },
@@ -7142,11 +7090,11 @@ Base: `/saas-admin`
 ### Explicit routes
 
 - dashboard/overview (relative under /saas-admin/dashboard/overview)
-- tenants/all-tenants (relative under /saas-admin/tenants/all-tenants)
-- tenants/create-tenant (relative under /saas-admin/tenants/create-tenant)
-- tenants/details/:tenantId (relative under /saas-admin/tenants/details/:tenantId)
-- tenants/configuration/:tenantId (relative under /saas-admin/tenants/configuration/:tenantId)
-- tenants/status (relative under /saas-admin/tenants/status)
+- organizations/all-organizations (relative under /saas-admin/organizations/all-organizations)
+- organizations/create-organization (relative under /saas-admin/organizations/create-organization)
+- organizations/details/:organizationId (relative under /saas-admin/organizations/details/:organizationId)
+- organizations/configuration/:organizationId (relative under /saas-admin/organizations/configuration/:organizationId)
+- organizations/status (relative under /saas-admin/organizations/status)
 - staff-management/staff-accounts (relative under /saas-admin/staff-management/staff-accounts)
 - staff-management/staff-accounts/:staffId (relative under /saas-admin/staff-management/staff-accounts/:staffId)
 - staff-management/edit/:staffId (relative under /saas-admin/staff-management/edit/:staffId)
@@ -7176,9 +7124,7 @@ Base: `/saas-admin`
 - /saas-admin/email-notifications/inbound
 - /saas-admin/email-notifications/delivery-logs
 - /saas-admin/integrations-api/directory
-- /saas-admin/integrations-api/api-keys
 - /saas-admin/integrations-api/webhooks
-- /saas-admin/integrations-api/oauth
 - /saas-admin/integrations-api/logs
 - /saas-admin/integrations-api/sso
 - /saas-admin/itsm-configuration/priority-status
@@ -7196,7 +7142,7 @@ Base: `/saas-admin`
 - /saas-admin/platform-settings/localization
 - /saas-admin/platform-settings/maintenance
 - /saas-admin/reports-analytics/platform-overview
-- /saas-admin/reports-analytics/tenant-usage
+- /saas-admin/reports-analytics/organization-usage
 - /saas-admin/reports-analytics/subscriptions
 - /saas-admin/reports-analytics/revenue
 - /saas-admin/reports-analytics/staff-activity
@@ -7244,9 +7190,7 @@ Base: `/saas-admin`
 - /saas-admin/email-notifications/inbound
 - /saas-admin/email-notifications/delivery-logs
 - /saas-admin/integrations-api/directory
-- /saas-admin/integrations-api/api-keys
 - /saas-admin/integrations-api/webhooks
-- /saas-admin/integrations-api/oauth
 - /saas-admin/integrations-api/logs
 - /saas-admin/integrations-api/sso
 - /saas-admin/itsm-configuration/priority-status
@@ -7264,7 +7208,7 @@ Base: `/saas-admin`
 - /saas-admin/platform-settings/localization
 - /saas-admin/platform-settings/maintenance
 - /saas-admin/reports-analytics/platform-overview
-- /saas-admin/reports-analytics/tenant-usage
+- /saas-admin/reports-analytics/organization-usage
 - /saas-admin/reports-analytics/subscriptions
 - /saas-admin/reports-analytics/revenue
 - /saas-admin/reports-analytics/staff-activity
@@ -7300,7 +7244,7 @@ Base: `/saas-admin`
 
 ## 9) Nested Pages (Non-Route Views)
 
-- TenantDetailsScreen: tabs Overview, Users, Health, Activity (state activeTab) — each renders dedicated section
+- OrganizationDetailsScreen: tabs Overview, Users, Health, Activity (state activeTab) — each renders dedicated section
 - StaffDetailsScreen: stat cards, DetailsGrid, Roles list, Recent Sign-ins DataTable, Administrative Activity DataTable, ConfirmDialog
 - StaffEditScreen: Personal/Security/Roles form sections, validation, profile+roles updates
 - RoleDetailsScreen: Details dl, Permissions grouped by module (chips), Members DataTable, ConfirmDialog delete

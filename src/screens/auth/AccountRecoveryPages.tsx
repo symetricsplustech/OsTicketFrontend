@@ -72,11 +72,17 @@ export function ConfirmEmailPage() {
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
+  const [localError, setLocalError] = useState("");
   const [requestReset, { isLoading, data, error }] =
     useForgotPasswordMutation();
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    void requestReset(email.trim().toLowerCase());
+    setLocalError("");
+    try {
+      await requestReset(email.trim().toLowerCase()).unwrap();
+    } catch {
+      /* error is surfaced via RTK `error` below */
+    }
   };
   return (
     <AuthPanel title="Reset your password">
@@ -120,14 +126,18 @@ export function ResetPasswordPage() {
   const [confirm, setConfirm] = useState("");
   const [localError, setLocalError] = useState("");
   const [reset, { isLoading, data, error }] = useResetPasswordMutation();
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (password !== confirm) {
       setLocalError("Passwords do not match.");
       return;
     }
     setLocalError("");
-    void reset({ token, password });
+    try {
+      await reset({ token, password }).unwrap();
+    } catch {
+      /* error is surfaced via RTK `error` below */
+    }
   };
   return (
     <AuthPanel title="Choose a new password">

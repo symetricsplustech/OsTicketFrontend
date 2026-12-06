@@ -108,22 +108,22 @@ export const slaManagementApi = saasadminApi.injectEndpoints({
       }),
       invalidatesTags: ["SlaPolicy"],
     }),
-    getTenantSlaAssignments: build.query<ApiSuccess<ApiRecord>, string>({
-      query: (tenantId) => ({
-        url: `/admin/sla-management/tenants/${encodeURIComponent(tenantId)}/assignments`,
+    getOrganizationSlaAssignments: build.query<ApiSuccess<ApiRecord>, string>({
+      query: (organizationId) => ({
+        url: `/admin/sla-management/organizations/${encodeURIComponent(organizationId)}/assignments`,
       }),
-      providesTags: (_r, _e, tenantId) => [{ type: "SlaPolicy", id: tenantId }],
+      providesTags: (_r, _e, organizationId) => [{ type: "SlaPolicy", id: organizationId }],
     }),
-    setTenantSlaAssignments: build.mutation<
+    setOrganizationSlaAssignments: build.mutation<
       ApiSuccess<ApiRecord>,
-      { tenantId: string; body: ApiRecord }
+      { organizationId: string; body: ApiRecord }
     >({
-      query: ({ tenantId, body }) => ({
-        url: `/admin/sla-management/tenants/${encodeURIComponent(tenantId)}/assignments`,
+      query: ({ organizationId, body }) => ({
+        url: `/admin/sla-management/organizations/${encodeURIComponent(organizationId)}/assignments`,
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["SlaPolicy", "Tenant"],
+      invalidatesTags: ["SlaPolicy", "Organization"],
     }),
   }),
 });
@@ -141,6 +141,6 @@ export const {
   useListEscalationRulesQuery,
   useCreateEscalationRuleMutation,
   useUpdateEscalationRuleMutation,
-  useGetTenantSlaAssignmentsQuery,
-  useSetTenantSlaAssignmentsMutation,
+  useGetOrganizationSlaAssignmentsQuery,
+  useSetOrganizationSlaAssignmentsMutation,
 } = slaManagementApi;

@@ -7,7 +7,7 @@ import {
   useListCustomerContactsQuery,
   useListCustomersQuery,
   type CustomerPortalStatus,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import { ContactFormModal } from "./customerForms";
 import { CustomerContactsTable } from "./customerTables";
 import { inputClass, buttonPrimary } from "./ui";

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { can, canAny, matchesGrant } from "../permissions.ts";
+import {
+  can,
+  canAny,
+  matchesGrant,
+  matchesPermissions,
+} from "../permissions.ts";
 
 describe("grant matching", () => {
   it("accepts the platform wildcard", () => {
@@ -52,6 +57,21 @@ describe("any-of matching", () => {
         ["itsm.change.*", "itsm.sla.definition_read"],
       ),
     ).toBe(true);
+  });
+
+  describe("combined permission matching", () => {
+    it("supports any-of and all-of requirements", () => {
+      expect(
+        matchesPermissions(["users.read"], ["users.read", "roles.read"], "any"),
+      ).toBe(true);
+      expect(
+        matchesPermissions(["users.read"], ["users.read", "roles.read"], "all"),
+      ).toBe(false);
+    });
+
+    it("allows controls without an explicit permission requirement", () => {
+      expect(matchesPermissions([], undefined)).toBe(true);
+    });
   });
 
   it("treats a wildcard requirement as a namespace", () => {

@@ -6,6 +6,9 @@ import type { ApiSuccess, ApiRecord, ListQuery } from "./types";
  */
 export const webhooksApi = saasadminApi.injectEndpoints({
   endpoints: (build) => ({
+    listWebhookEventKeys: build.query<ApiSuccess<ApiRecord[]>, void>({
+      query: () => ({ url: "/admin/webhooks/event-keys" }),
+    }),
     listWebhooks: build.query<ApiSuccess<ApiRecord[]>, ListQuery | void>({
       query: (params) => ({
         url: "/admin/webhooks",
@@ -107,6 +110,7 @@ export const webhooksApi = saasadminApi.injectEndpoints({
 });
 
 export const {
+  useListWebhookEventKeysQuery,
   useListWebhooksQuery,
   useCreateWebhookMutation,
   useGetWebhookQuery,

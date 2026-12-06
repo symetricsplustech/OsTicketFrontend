@@ -1,7 +1,9 @@
 import { FileX } from "lucide-react";
 import { Button } from "@components/common/ui";
+import { useNavigate } from "react-router-dom";
 
 export function NotFound() {
+  const navigate = useNavigate();
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50">
       <div className="rounded-xl border border-slate-200 bg-white p-8 shadow-lg text-center">
@@ -12,7 +14,7 @@ export function NotFound() {
         <p className="mt-2 text-center text-sm text-slate-500">
           The page you're looking for doesn't exist or has been moved.
         </p>
-        <Button className="mt-6" onClick={() => (window.location.href = "/")}>
+        <Button className="mt-6" onClick={() => navigate("/")}>
           Go Home
         </Button>
       </div>

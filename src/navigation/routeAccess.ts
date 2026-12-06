@@ -87,7 +87,7 @@ const ACCESS_RULES: AccessRule[] = [
   },
   {
     prefix: "/manager/engineers",
-    permissions: ["tenant.user.read", "itsm.core.user.read"],
+    permissions: ["organization.user.read", "itsm.core.user.read"],
   },
   {
     prefix: "/manager/approvals",
@@ -119,7 +119,7 @@ const ACCESS_RULES: AccessRule[] = [
   },
   {
     prefix: "/manager/teams",
-    permissions: ["tenant.team.read", "tenant.group.read", "itsm.assignment.*"],
+    permissions: ["organization.team.read", "organization.group.read", "itsm.assignment.*"],
   },
   {
     prefix: "/manager/workload",
@@ -139,7 +139,7 @@ const ACCESS_RULES: AccessRule[] = [
   },
   {
     prefix: "/dispatch/engineers",
-    permissions: ["tenant.user.read", "itsm.core.user.read"],
+    permissions: ["organization.user.read", "itsm.core.user.read"],
   },
   {
     prefix: "/dispatch/reports",
@@ -242,23 +242,23 @@ const ACCESS_RULES: AccessRule[] = [
   },
   {
     prefix: "/admin/organization",
-    permissions: ["tenant.organization.read", "tenant.organization.update"],
+    permissions: ["organization.organization.read", "organization.organization.update"],
   },
   {
     prefix: "/admin/overview",
-    permissions: ["itsm.core.task_read", "tenant.settings.read"],
+    permissions: ["itsm.core.task_read", "organization.settings.read"],
   },
   {
     prefix: "/people",
-    permissions: ["tenant.user.read", "itsm.core.user.read"],
+    permissions: ["organization.user.read", "itsm.core.user.read"],
   },
   {
     prefix: "/access",
-    permissions: ["tenant.permission.read", "tenant.permission.grant"],
+    permissions: ["organization.permission.read", "organization.permission.grant"],
   },
   {
     prefix: "/itsm-admin/overview",
-    permissions: ["itsm.core.task_read", "tenant.settings.read"],
+    permissions: ["itsm.core.task_read", "organization.settings.read"],
   },
   {
     prefix: "/itsm-admin/incident",
@@ -334,8 +334,8 @@ function matchesPath(pattern: string, pathname: string): boolean {
 }
 
 /**
- * Returns null for non-instance routes, an empty list for an unmapped
- * instance route (deny by default), or the grants required for the route.
+ * Returns null for non-instance routes, null for an unmapped instance route
+ * (deny by default), or the grants required for the route.
  */
 export function requiredPermissionsForPath(pathname: string): string[] | null {
   const instancePath = pathname.replace(/^\/instances\/[^/]+/, "");
@@ -350,7 +350,7 @@ export function requiredPermissionsForPath(pathname: string): string[] | null {
       (candidate) =>
         candidate.phase === Number(phase) && candidate.module === module,
     );
-    return item?.permissions ?? [];
+    return item?.permissions ?? null;
   }
 
   const alias = ACCESS_RULES.find(
@@ -368,7 +368,7 @@ export function requiredPermissionsForPath(pathname: string): string[] | null {
         candidate.phase === (screen.phase ?? 0) &&
         candidate.module === (screen.module ?? ""),
     );
-    return item?.permissions ?? [];
+    return item?.permissions ?? null;
   }
-  return [];
+  return null;
 }

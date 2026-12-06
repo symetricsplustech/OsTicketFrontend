@@ -9,11 +9,11 @@ const DashboardOverviewScreen = lazy(() =>
     default: m.DashboardOverviewScreen,
   })),
 );
-import { AllTenantsScreen } from "./tenants/all-tenants/AllTenantsScreen";
-import { CreateTenantScreen } from "./tenants/create-tenant/CreateTenantScreen";
-import { TenantDetailsScreen } from "./tenants/tenant-details/TenantDetailsScreen";
-import { TenantConfigurationScreen } from "./tenants/tenant-configuration/TenantConfigurationScreen";
-import { TenantStatusScreen } from "./tenants/tenant-status/TenantStatusScreen";
+import { AllOrganizationsScreen } from "./organizations/all-organizations/AllOrganizationsScreen";
+import { CreateOrganizationScreen } from "./organizations/create-organization/CreateOrganizationScreen";
+import { OrganizationDetailsScreen } from "./organizations/organization-details/OrganizationDetailsScreen";
+import { OrganizationConfigurationScreen } from "./organizations/organization-configuration/OrganizationConfigurationScreen";
+import { OrganizationStatusScreen } from "./organizations/organization-status/OrganizationStatusScreen";
 import { StaffAccountsScreen } from "./staff-management/staff-accounts/StaffAccountsScreen";
 import { StaffDetailsScreen } from "./staff-management/staff-accounts/StaffDetailsScreen";
 import { StaffEditScreen } from "./staff-management/edit/StaffEditScreen";
@@ -21,9 +21,13 @@ import { CreateStaffScreen } from "./staff-management/create-staff/CreateStaffSc
 import { RolesManagementScreen } from "./staff-management/roles-management/RolesManagementScreen";
 import { RoleDetailsScreen } from "./staff-management/roles-management/RoleDetailsScreen";
 import { RoleFormScreen } from "./staff-management/roles-management/RoleFormScreen";
-import { PermissionsManagementScreen } from "./staff-management/permissions-management/PermissionsManagementScreen";
+import { RolePermissionMatrixScreen } from "./staff-management/permissions-management/RolePermissionMatrixScreen";
 import { RoleAssignmentScreen } from "./staff-management/role-assignment/RoleAssignmentScreen";
 import { AccessAuditLogsScreen } from "./staff-management/access-audit-logs/AccessAuditLogsScreen";
+import {
+  PlatformAccessReviewDetailScreen,
+  PlatformAccessReviewsScreen,
+} from "./staff-management/access-reviews/PlatformAccessReviewsScreen";
 import { ResourceListScreen } from "./components/resource/ResourceListScreen";
 import { ConfigPanelScreen } from "./components/resource/ConfigPanelScreen";
 import { ChangePasswordScreen } from "./resources/ChangePasswordScreen";
@@ -37,15 +41,15 @@ export const SAAS_ADMIN_ROUTES: RouteObject[] = [
       // Dashboard
       { path: "dashboard/overview", element: <DashboardOverviewScreen /> },
 
-      // Tenant Management
-      { path: "tenants/all-tenants", element: <AllTenantsScreen /> },
-      { path: "tenants/create-tenant", element: <CreateTenantScreen /> },
-      { path: "tenants/details/:tenantId", element: <TenantDetailsScreen /> },
+      // Organization Management
+      { path: "organizations/all-organizations", element: <AllOrganizationsScreen /> },
+      { path: "organizations/create-organization", element: <CreateOrganizationScreen /> },
+      { path: "organizations/details/:organizationId", element: <OrganizationDetailsScreen /> },
       {
-        path: "tenants/configuration/:tenantId",
-        element: <TenantConfigurationScreen />,
+        path: "organizations/configuration/:organizationId",
+        element: <OrganizationConfigurationScreen />,
       },
-      { path: "tenants/status", element: <TenantStatusScreen /> },
+      { path: "organizations/status", element: <OrganizationStatusScreen /> },
 
       // Staff & Access Management
       {
@@ -70,7 +74,7 @@ export const SAAS_ADMIN_ROUTES: RouteObject[] = [
       },
       {
         path: "staff-management/permissions",
-        element: <PermissionsManagementScreen />,
+        element: <RolePermissionMatrixScreen />,
       },
       {
         path: "staff-management/role-assignment",
@@ -79,6 +83,14 @@ export const SAAS_ADMIN_ROUTES: RouteObject[] = [
       {
         path: "staff-management/audit-logs",
         element: <AccessAuditLogsScreen />,
+      },
+      {
+        path: "staff-management/access-reviews",
+        element: <PlatformAccessReviewsScreen />,
+      },
+      {
+        path: "staff-management/access-reviews/:reviewId",
+        element: <PlatformAccessReviewDetailScreen />,
       },
 
       // My Account

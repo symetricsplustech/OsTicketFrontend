@@ -1,23 +1,10 @@
-import { lazy } from "react";
-import { Navigate, type RouteObject } from "react-router-dom";
+import { Navigate, useParams, type RouteObject } from "react-router-dom";
 import {
   ORGANIZATION_ADMIN_BASE_PATH,
   ORGANIZATION_ADMIN_HOME_PATH,
   ORGANIZATION_ADMIN_NAVIGATION,
 } from "@/navigation/organizationAdminNavigation.tsx";
 import { OrganizationAdminSurface } from "./OrganizationAdminSurface";
-// The generic org-admin pages carry the large sample-pool page model — keep
-// them out of the initial bundle; they load on first navigation.
-const OrganizationAdminPage = lazy(() =>
-  import("./pages/OrganizationAdminPage").then((m) => ({
-    default: m.OrganizationAdminPage,
-  })),
-);
-const RecordDetailPage = lazy(() =>
-  import("./pages/RecordDetailPage").then((m) => ({
-    default: m.RecordDetailPage,
-  })),
-);
 import { OrganizationResourceDetailScreen } from "./OrganizationResourceDetailScreen";
 import { OrganizationCustomersDirectoryPage } from "./customers/OrganizationCustomersDirectoryPage";
 import { OrganizationCustomerCreatePage } from "./customers/OrganizationCustomerCreatePage";
@@ -28,12 +15,73 @@ import {
 } from "./customers/OrganizationCustomerContactsPage";
 import { OrganizationCustomerSitesPage } from "./customers/OrganizationCustomerSitesPage";
 import { OrganizationCustomerTicketsPage } from "./customers/OrganizationCustomerTicketsPage";
-import { ResourceListScreen } from "@/screens/saas-admin/components/resource/ResourceListScreen";
-import { ConfigPanelScreen } from "@/screens/saas-admin/components/resource/ConfigPanelScreen";
-import { TENANT_RESOURCE_LISTS, TENANT_RESOURCE_PANELS } from "./resources";
-import { TENANT_SCREEN_ROUTES } from "./pages/tenant";
-import { IncidentDetailPage } from "./pages/tenant/IncidentDetailPage";
-import { SlaMonitorScreen } from "./pages/tenant/SlaMonitorScreen";
+import { AccessReviewDetailPage } from "./pages/organization/AccessReviewDetailPage";
+import { ResourceListScreen } from "@components/common/resource/ResourceListScreen";
+import { ConfigPanelScreen } from "@components/common/resource/ConfigPanelScreen";
+import { ORGANIZATION_RESOURCE_LISTS, ORGANIZATION_RESOURCE_PANELS } from "./resources";
+import { ORGANIZATION_SCREEN_ROUTES } from "./pages/organization";
+import { KnowledgeDetailScreen as KnowledgeArticleDetailScreen } from "./resources/knowledge/KnowledgeDetailScreen";
+import { CiDetailScreen as ConfigurationItemDetailScreen } from "./resources/cmdb/CiDetailScreen";
+import IncidentListScreen from "./pages/organization/IncidentListScreen";
+import { IncidentDetailPage } from "./pages/organization/IncidentDetailPage";
+import ProblemDetailScreen from "./pages/organization/ProblemDetailScreen";
+import ChangeDetailScreen from "./pages/organization/ChangeDetailScreen";
+import ServiceRequestDetailScreen from "./pages/organization/ServiceRequestDetailScreen";
+import AssetDetailScreen from "./pages/organization/AssetDetailScreen";
+import MajorIncidentDetailScreen from "./pages/organization/MajorIncidentDetailScreen";
+import WorkflowDetailScreen from "./pages/organization/WorkflowDetailScreen";
+import UsersDetailScreen from "./pages/organization/UsersDetailScreen";
+import RolesDetailScreen from "./pages/organization/RolesDetailScreen";
+import DepartmentDetailScreen from "./pages/organization/DepartmentDetailScreen";
+import SlaDetailScreen from "./pages/organization/SlaDetailScreen";
+import CatalogDetailScreen from "./pages/organization/CatalogDetailScreen";
+import WorkOrderListScreen from "./pages/field-service/WorkOrderListScreen";
+import WorkOrderDetailScreen from "./pages/field-service/WorkOrderDetailScreen";
+import EmployeeCenterScreen from "./pages/employee-center/EmployeeCenterScreen";
+import UniversalRequestListScreen from "./pages/universal-requests/UniversalRequestListScreen";
+import OperationsNOCScreen from "./pages/operations-noc/OperationsNOCScreen";
+import InteractionListScreen from "./pages/interactions/InteractionListScreen";
+import ApprovalListScreen from "./pages/approvals/ApprovalListScreen";
+import ReportListScreen from "./pages/reports-analytics/ReportListScreen";
+import OperationalDashboardScreen from "./pages/dashboard/OperationalDashboardScreen";
+import { SlaMonitorScreen } from "./pages/organization/SlaMonitorScreen";
+import InteractionDetailScreen from "./pages/interactions/InteractionDetailScreen";
+import ApprovalDetailScreen from "./pages/approvals/ApprovalDetailScreen";
+import ReportBuilderScreen from "./pages/reports-analytics/ReportBuilderScreen";
+import ScheduledReportsScreen from "./pages/reports-analytics/ScheduledReportsScreen";
+import ExportHistoryScreen from "./pages/reports-analytics/ExportHistoryScreen";
+import SavedFiltersScreen from "./pages/reports-analytics/SavedFiltersScreen";
+import SavedViewsScreen from "./pages/reports-analytics/SavedViewsScreen";
+import OrganizationSettingsScreen from "./pages/organization/OrganizationSettingsScreen";
+import { OrganizationSetupWizardPage } from "./pages/dashboard/OrganizationSetupWizardPage";
+
+function LegacyResourceDetailRedirect({ targetPath }: { targetPath: string }) {
+  const { id } = useParams();
+  return (
+    <Navigate
+      to={id ? `${targetPath}/${encodeURIComponent(id)}` : targetPath}
+      replace
+    />
+  );
+}
+
+function KnowledgeArticleDetailRoute() {
+  const { id } = useParams();
+  return id ? (
+    <KnowledgeArticleDetailScreen params={{ id }} />
+  ) : (
+    <Navigate to="/organization/knowledge-management/knowledge-articles" replace />
+  );
+}
+
+function ConfigurationItemDetailRoute() {
+  const { id } = useParams();
+  return id ? (
+    <ConfigurationItemDetailScreen params={{ id }} />
+  ) : (
+    <Navigate to="/organization/cmdb-assets/cmdb/configuration-items" replace />
+  );
+}
 
 /**
  * Nav leaves whose closest real screen is another wired destination (the
@@ -71,6 +119,10 @@ export const LEAF_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["service-desk/service-desk-overview", "dashboard/operational-summary"],
   ["service-desk/queue-workload", "dashboard/team-workload"],
   ["service-desk/service-desk-activity-history", "dashboard/recent-organization-activity"],
+  ["dashboard/open-service-requests", "request-management/all-service-requests"],
+  ["dashboard/change-calendar", "change-management/change-calendar"],
+  ["dashboard/pending-approvals", "approvals/all-approvals"],
+  ["dashboard/notifications-and-alerts", "notifications-communications/notification-delivery-logs"],
   // Incident Management
   ["incident-management/incident-overview", "dashboard/open-incidents-summary"],
   ["incident-management/major-incident-communication", "incident-management/major-incident-management"],
@@ -99,6 +151,7 @@ export const LEAF_ALIASES: ReadonlyArray<readonly [string, string]> = [
   // Knowledge Management
   ["knowledge-management/knowledge-overview", "knowledge-management/knowledge-articles"],
   ["knowledge-management/knowledge-bases", "knowledge-management/knowledge-articles"],
+  ["service-catalog/knowledge-articles", "knowledge-management/knowledge-articles"],
   // SLA & Service Performance
   ["sla-service-performance/sla-dashboard", "sla-service-performance/sla-policies"],
   ["sla-service-performance/response-time-targets", "sla-service-performance/sla-policies"],
@@ -108,9 +161,8 @@ export const LEAF_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["sla-service-performance/sla-pause-conditions", "sla-service-performance/sla-policies"],
   ["sla-service-performance/sla-start-and-stop-conditions", "sla-service-performance/sla-policies"],
   ["sla-service-performance/warning-thresholds", "sla-service-performance/sla-policies"],
-  ["sla-service-performance/breach-notifications", "notifications-communications/notification-rules"],
   ["sla-service-performance/sla-assignment-rules", "sla-service-performance/sla-policies"],
-  ["sla-service-performance/breach-history", "reports-analytics/sla-breach-reports"],
+  ["sla-service-performance/breach-history", "reports-analytics/sla-breach-history"],
   // Workflow & Automation
   ["workflow-automation/workflow-dashboard", "workflow-automation/workflow-execution-history"],
   ["workflow-automation/workflow-designer", "workflow-automation/workflow-definitions"],
@@ -128,6 +180,7 @@ export const LEAF_ALIASES: ReadonlyArray<readonly [string, string]> = [
   // CMDB & Assets
   ["cmdb-assets/cmdb/cmdb-overview", "cmdb-assets/cmdb/configuration-items"],
   ["cmdb-assets/cmdb/dependency-maps", "cmdb-assets/cmdb/ci-relationships"],
+  ["cmdb-assets/cmdb/all-cis", "cmdb-assets/cmdb/configuration-items"],
   ["cmdb-assets/cmdb/cmdb-import-jobs", "organization-users/user-management/user-import-history"],
   ["cmdb-assets/asset-management/asset-overview", "cmdb-assets/asset-management/all-assets"],
   ["cmdb-assets/asset-management/hardware-assets", "cmdb-assets/asset-management/all-assets"],
@@ -186,61 +239,12 @@ export const LEAF_ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["security-audit/integration-security-events", "security-audit/security-alerts"],
   // Organization Settings (no backend reset/history endpoints)
   ["organization-settings/configuration-history", "security-audit/organization-audit-logs"],
+  // New feature screens
+  ["employee-center/employee-center", "employee-center"],
+  ["request-management/universal-requests", "service-delivery/universal-requests"],
+  ["service-desk/interactions", "service-delivery/interactions"],
 ];
 
-function relative(path: string): string {
-  return path.startsWith(`${ORGANIZATION_ADMIN_BASE_PATH}/`)
-    ? path.slice(ORGANIZATION_ADMIN_BASE_PATH.length + 1)
-    : path.replace(/^\//, "");
-}
-
-interface LeafRoute {
-  /** Relative path under /organization (also the routeKey for the page model). */
-  path: string;
-  sectionKey: string;
-  section: string;
-  title: string;
-  description: string;
-}
-
-const leafRoutes: LeafRoute[] = [];
-const groupRedirects: { path: string; to: string }[] = [];
-
-for (const section of ORGANIZATION_ADMIN_NAVIGATION) {
-  if (section.key === "customers") continue;
-  for (const item of section.items) {
-    if (item.children && item.children.length > 0) {
-      const first = item.children[0];
-      groupRedirects.push({
-        path: relative(
-          `${ORGANIZATION_ADMIN_BASE_PATH}/${section.key}/${item.key}`,
-        ),
-        to: first.path,
-      });
-      for (const child of item.children) {
-        leafRoutes.push({
-          path: relative(child.path),
-          sectionKey: section.key,
-          section: section.label,
-          title: child.label,
-          description: `${child.label} — ${section.label} for your organization.`,
-        });
-      }
-      continue;
-    }
-    if (item.path) {
-      leafRoutes.push({
-        path: relative(item.path),
-        sectionKey: section.key,
-        section: section.label,
-        title: item.label,
-        description: `${item.label} — ${section.label} for your organization.`,
-      });
-    }
-  }
-}
-
-/** Routable screens for the Organization Admin (Tenant Admin) workspace. */
 export const ORGANIZATION_ADMIN_ROUTES: RouteObject[] = [
   {
     path: ORGANIZATION_ADMIN_BASE_PATH,
@@ -250,9 +254,16 @@ export const ORGANIZATION_ADMIN_ROUTES: RouteObject[] = [
         index: true,
         element: <Navigate to={ORGANIZATION_ADMIN_HOME_PATH} replace />,
       },
-      ...groupRedirects.map((redirect) => ({
-        path: redirect.path,
-        element: <Navigate to={redirect.to} replace />,
+      {
+        path: "dashboard/setup-wizard",
+        element: <OrganizationSetupWizardPage />,
+      },
+      // Self-referential aliases are leftovers from the old route table. They
+      // redirect to the very same path and shadow the real API-connected
+      // resource/detail screens declared later in this array, so skip them.
+      ...LEAF_ALIASES.filter(([from, to]) => from !== to).map((redirect) => ({
+        path: redirect[0],
+        element: <Navigate to={`${ORGANIZATION_ADMIN_BASE_PATH}/${redirect[1]}`} replace />,
       })),
       // Customers & Customer Contacts — real, API-connected workspace.
       {
@@ -283,62 +294,211 @@ export const ORGANIZATION_ADMIN_ROUTES: RouteObject[] = [
         path: "customers/:customerId",
         element: <OrganizationCustomerDetailPage />,
       },
-            ...TENANT_RESOURCE_LISTS.map((config) => ({
+      // Incident list — a data-connected workspace that uses the incident API.
+      {
+        path: "service-desk/all-service-desk-tickets",
+        element: <IncidentListScreen />,
+      },
+      ...ORGANIZATION_RESOURCE_LISTS.map((config) => ({
         path: config.path.replace(/^\/organization\//, ""),
         element: <ResourceListScreen config={config} />,
       })),
+      {
+        path: "roles-access-control/access-governance/access-review-campaigns/:reviewId",
+        element: <AccessReviewDetailPage />,
+      },
       // Incident detail with full lifecycle actions (assign, resolve, comment, reopen).
       {
         path: "service-desk/all-service-desk-tickets/:incidentId",
         element: <IncidentDetailPage />,
       },
-      // SLA monitor — per-ticket SLA clocks, deadlines, and breaches.
+      // Incident detail from the canonical incident-management list.
       {
-        path: "sla-service-performance/sla-monitor",
+        path: "incident-management/all-incidents/:incidentId",
+        element: <IncidentDetailPage />,
+      },
+      // Problem detail with full lifecycle actions (assign, resolve, comment, reopen).
+      {
+        path: "problem-management/all-problems/:id",
+        element: <ProblemDetailScreen />,
+      },
+      // Change detail with full lifecycle actions (assign, implement, complete, rollback).
+      {
+        path: "change-management/all-change-requests/:id",
+        element: <ChangeDetailScreen />,
+      },
+      // Service Request detail with full lifecycle actions.
+      {
+        path: "request-management/all-service-requests/:id",
+        element: <ServiceRequestDetailScreen />,
+      },
+      // Asset detail with full lifecycle actions.
+      {
+        path: "cmdb-assets/asset-management/all-assets/:id",
+        element: <AssetDetailScreen />,
+      },
+      // Major Incident detail.
+      {
+        path: "incident-management/major-incident-management/:id",
+        element: <MajorIncidentDetailScreen />,
+      },
+      // Workflow detail.
+      {
+        path: "workflow-automation/workflow-definitions/:id",
+        element: <WorkflowDetailScreen />,
+      },
+      // User detail.
+      {
+        path: "organization-users/user-management/all-users/:id",
+        element: <UsersDetailScreen />,
+      },
+      // Role detail.
+      {
+        path: "roles-access-control/roles/all-roles/:id",
+        element: <RolesDetailScreen />,
+      },
+      // Department detail.
+      {
+        path: "organization-users/organization-structure/departments/:id",
+        element: <DepartmentDetailScreen />,
+      },
+      // SLA detail.
+      {
+        path: "sla-service-performance/sla-policies/:id",
+        element: <SlaDetailScreen />,
+      },
+      // Customer detail.
+      {
+        path: "customers/customer-directory/:id",
+        element: (
+          <LegacyResourceDetailRedirect targetPath="/organization/customers" />
+        ),
+      },
+      // Knowledge detail.
+      {
+        path: "service-catalog/knowledge-articles/:id",
+        element: (
+          <LegacyResourceDetailRedirect
+            targetPath="/organization/knowledge-management/knowledge-articles"
+          />
+        ),
+      },
+      // Catalog detail.
+      {
+        path: "service-catalog/catalog-items/:id",
+        element: <CatalogDetailScreen />,
+      },
+      // CI detail.
+      {
+        path: "cmdb-assets/cmdb/all-cis/:id",
+        element: (
+          <LegacyResourceDetailRedirect
+            targetPath="/organization/cmdb-assets/cmdb/configuration-items"
+          />
+        ),
+      },
+      {
+        path: "knowledge-management/knowledge-articles/:id",
+        element: <KnowledgeArticleDetailRoute />,
+      },
+      {
+        path: "cmdb-assets/cmdb/configuration-items/:id",
+        element: <ConfigurationItemDetailRoute />,
+      },
+      // Organization Settings.
+      {
+        path: "organization-settings/organization-profile",
+        element: <OrganizationSettingsScreen />,
+      },
+      // Interactions.
+      {
+        path: "service-delivery/interactions",
+        element: <InteractionListScreen />,
+      },
+      {
+        path: "service-delivery/interactions/:id",
+        element: <InteractionDetailScreen />,
+      },
+      // Approvals.
+      {
+        path: "approvals/all-approvals",
+        element: <ApprovalListScreen />,
+      },
+      {
+        path: "approvals/all-approvals/:approvalId",
+        element: <ApprovalDetailScreen />,
+      },
+      // Reports & Analytics.
+      {
+        path: "reports-analytics/reports",
+        element: <ReportListScreen />,
+      },
+      {
+        path: "reports-analytics/report-builder",
+        element: <ReportBuilderScreen />,
+      },
+      {
+        path: "reports-analytics/scheduled-reports",
+        element: <ScheduledReportsScreen />,
+      },
+      {
+        path: "reports-analytics/export-history",
+        element: <ExportHistoryScreen />,
+      },
+      {
+        path: "reports-analytics/saved-filters",
+        element: <SavedFiltersScreen />,
+      },
+      {
+        path: "reports-analytics/saved-views",
+        element: <SavedViewsScreen />,
+      },
+      // Dashboard.
+      {
+        path: "dashboard/operational-summary",
+        element: <OperationalDashboardScreen />,
+      },
+      {
+        path: "dashboard/overdue-and-breached-slas",
         element: <SlaMonitorScreen />,
       },
-      ...TENANT_RESOURCE_LISTS.map((config) => ({
+      // Field Service work orders.
+      {
+        path: "field-service/work-orders",
+        element: <WorkOrderListScreen />,
+      },
+      {
+        path: "field-service/work-orders/:id",
+        element: <WorkOrderDetailScreen />,
+      },
+      // Employee Center.
+      {
+        path: "employee-center",
+        element: <EmployeeCenterScreen />,
+      },
+      // Universal Requests.
+      {
+        path: "service-delivery/universal-requests",
+        element: <UniversalRequestListScreen />,
+      },
+      // Operations / NOC Workspace.
+      {
+        path: "operations/noc-workspace",
+        element: <OperationsNOCScreen />,
+      },
+      ...ORGANIZATION_RESOURCE_LISTS.map((config) => ({
         path: config.path.replace(/^\/organization\//, "") + "/:recordId",
         element: <OrganizationResourceDetailScreen />,
       })),
       // Connected settings panels (GET/PUT forms over real endpoints).
-      ...TENANT_RESOURCE_PANELS.map((config) => ({
+      ...ORGANIZATION_RESOURCE_PANELS.map((config) => ({
         path: config.path.replace(/^\/organization\//, ""),
         element: <ConfigPanelScreen config={config} />,
       })),
       // Standalone screens (create forms, permission matrix).
-      ...TENANT_SCREEN_ROUTES.map((route) => ({
+      ...ORGANIZATION_SCREEN_ROUTES.map((route) => ({
         path: route.path,
         element: route.element,
-      })),
-      // Nav leaves that mirror another wired screen — redirect there.
-      ...LEAF_ALIASES.map(([from, to]) => ({
-        path: from,
-        element: <Navigate to={`${ORGANIZATION_ADMIN_BASE_PATH}/${to}`} replace />,
-      })),
-      // Every other catalogued destination renders its full module page.
-      ...leafRoutes.map((leaf) => ({
-        path: leaf.path,
-        element: (
-          <OrganizationAdminPage
-            sectionKey={leaf.sectionKey}
-            section={leaf.section}
-            title={leaf.title}
-            description={leaf.description}
-            routeKey={leaf.path}
-          />
-        ),
-      })),
-      // Nested record pages — list rows open into a full record workspace.
-      ...leafRoutes.map((leaf) => ({
-        path: `${leaf.path}/:recordId`,
-        element: (
-          <RecordDetailPage
-            section={leaf.section}
-            collectionTitle={leaf.title}
-            routeKey={leaf.path}
-          />
-        ),
       })),
     ],
   },

@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   UserPlus,
 } from "lucide-react";
+import { InstanceSelectorScreen } from "@/screens/auth/InstanceSelectorScreen";
 
 export interface AuthNavigationItem {
   key: string;
@@ -41,6 +42,14 @@ export const AUTH_NAVIGATION: AuthNavigationItem[] = [
     screen: "RegisterPage",
   },
   {
+    key: "verify-email",
+    label: "Verify email",
+    hint: "Verify your email address",
+    path: "/verify-email",
+    icon: MailCheck,
+    screen: "VerifyEmailPage",
+  },
+  {
     key: "confirm-email",
     label: "Confirm email",
     hint: "Verify your email address",
@@ -71,6 +80,14 @@ export const AUTH_NAVIGATION: AuthNavigationItem[] = [
     path: "/mfa",
     icon: ShieldCheck,
     screen: "MfaPage",
+  },
+  {
+    key: "instance-selector",
+    label: "Select organization",
+    hint: "Choose your organization workspace",
+    path: "/instance-selector",
+    icon: UserPlus,
+    screen: "InstanceSelectorScreen",
   },
 ];
 

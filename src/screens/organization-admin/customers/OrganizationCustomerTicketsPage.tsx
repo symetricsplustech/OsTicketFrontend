@@ -3,7 +3,7 @@ import { Search } from "lucide-react";
 import {
   useListCustomersQuery,
   useListIncidentsQuery,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import { CustomerTicketsTable } from "./customerTables";
 import { inputClass } from "./ui";
 

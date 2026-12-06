@@ -1,5 +1,5 @@
-import type { ResourceListConfig, ConfigPanelConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig, ConfigPanelConfig } from "@components/common/resource/types";
+import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useGetMyAccountQuery,
   useUpdateMyProfileMutation,
@@ -8,7 +8,7 @@ import {
   useGetMySecurityQuery,
   useGetMyRecentActivityQuery,
   useChangeMyPasswordMutation,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import { statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 

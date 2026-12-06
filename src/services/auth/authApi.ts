@@ -5,10 +5,10 @@ import {
   baseQueryWithAuth,
   loginErrorMessage,
 } from "@services/http";
-import { sessionSet } from "@services/auth/authSlice";
+import { logout, sessionSet } from "@services/auth/authSlice";
 import { TokenStore } from "@services/auth/tokenStore";
 import type { AppDispatch } from "@store";
-import type { AuthUser } from "@types";
+import type { AuthUser, MyInstance } from "@types";
 import type {
   AuthSessionPayload,
   LoginResponse,
@@ -17,8 +17,11 @@ import type {
   MessageResponse,
   PublicProfile,
   SessionRecord,
+  SwitchOrganizationResponse,
+  OrganizationMembershipSummary,
 } from "./types";
 import type { ApiSuccess } from "@services/http";
+import type { SelectedInstance } from "./authSlice";
 
 export interface LoginArgs {
   email: string;
@@ -63,9 +66,81 @@ export interface MfaDisableArgs {
   code: string;
 }
 
+export interface RegisterOrganizationArgs {
+  name: string;
+  adminFirstName: string;
+  adminLastName: string;
+  adminEmail: string;
+  password: string;
+  slug?: string;
+  primaryContactName?: string;
+  primaryContactEmail?: string;
+  timezone?: string;
+  locale?: string;
+  industry?: string;
+  website?: string;
+  notes?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface RegisterOrganizationResponse {
+  organizationId: string;
+  status: string;
+  email: string;
+  ownerUserId: string;
+  verificationDeliveryStatus: EmailDeliveryStatus;
+  message: string;
+}
+
+export interface VerifyEmailArgs {
+  token: string;
+}
+
+export interface VerifyEmailResponse {
+  email: string;
+  verified: boolean;
+}
+
+export interface ResendVerificationArgs {
+  email: string;
+}
+
+export interface ResendVerificationResponse {
+  email: string;
+  message: string;
+}
+
+export type EmailDeliveryStatus =
+  | "QUEUED"
+  | "SENT"
+  | "FAILED"
+  | "BOUNCED"
+  | "SUPPRESSED";
+
+export interface RegistrationStatusResponse {
+  userId: string;
+  email: string;
+  status: string;
+  emailVerified: boolean;
+  mfaEnabled: boolean;
+  memberships: OrganizationMembershipSummary[];
+  verificationDelivery: {
+    status: EmailDeliveryStatus;
+    createdAt: string;
+    sentAt: string | null;
+  } | null;
+}
+
 export interface RecoveryCodesResponse {
   recoveryCodes: string[];
   message: string;
+}
+
+export interface PlatformHealthResponse {
+  status: string;
+  version: string;
+  environment: string;
+  uptimeSeconds: number;
 }
 
 /** Maps the backend `PublicProfile` onto the session `AuthUser` shape. */
@@ -96,6 +171,24 @@ function persistSession(
   session: AuthSessionPayload,
 ): void {
   TokenStore.setRefresh(session.refreshToken);
+  const memberships = session.memberships ?? [];
+  const instances: MyInstance[] = memberships.map((membership) => ({
+    _id: membership.organizationId,
+    name: membership.organizationName,
+    instanceStatus: membership.organizationStatus,
+    membershipStatus: "ACTIVE",
+    role: membership.roleKeys[0],
+  }));
+  const activeMembership = memberships.find(
+    (membership) => membership.organizationId === session.activeOrganizationId,
+  );
+  const selectedInstance: SelectedInstance | null = activeMembership
+    ? {
+        _id: activeMembership.organizationId,
+        name: activeMembership.organizationName,
+        status: activeMembership.organizationStatus,
+      }
+    : null;
   dispatch(
     sessionSet({
       token: session.accessToken,
@@ -104,6 +197,8 @@ function persistSession(
       roles: session.roles,
       permissions: session.permissions,
       moduleKeys: [],
+      instances,
+      selectedInstance,
     }),
   );
 }
@@ -122,17 +217,42 @@ export const authApi = createApi({
   refetchOnMountOrArgChange: false,
   refetchOnFocus: false,
   refetchOnReconnect: false,
-  tagTypes: ["AuthUser", "Session"],
+  tagTypes: ["AuthUser", "Session", "PlatformHealth"],
   endpoints: (build) => ({
+    platformHealth: build.query<ApiSuccess<PlatformHealthResponse>, void>({
+      query: () => ({ url: "/health" }),
+      providesTags: ["PlatformHealth"],
+    }),
     login: build.mutation<ApiSuccess<LoginResponse>, LoginArgs>({
       query: (body) => ({ url: "/auth/login", method: "POST", body }),
     }),
     refresh: build.mutation<ApiSuccess<LoginSuccess>, RefreshArgs>({
       query: (body) => ({ url: "/auth/refresh", method: "POST", body }),
     }),
-    me: build.query<ApiSuccess<MeResponse>, void>({
+    me: build.query<
+      ApiSuccess<MeResponse>,
+      { userId: string; organizationId: string | null }
+    >({
       query: () => ({ url: "/auth/me" }),
       providesTags: ["AuthUser"],
+    }),
+    organizationMemberships: build.query<
+      ApiSuccess<OrganizationMembershipSummary[]>,
+      void
+    >({
+      query: () => ({ url: "/auth/memberships" }),
+      providesTags: ["AuthUser"],
+    }),
+    switchOrganization: build.mutation<
+      ApiSuccess<SwitchOrganizationResponse>,
+      { organizationId: string }
+    >({
+      query: (body) => ({
+        url: "/auth/switch-organization",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["AuthUser"],
     }),
     logout: build.mutation<null, void>({
       query: () => ({ url: "/auth/logout", method: "POST" }),
@@ -192,6 +312,37 @@ export const authApi = createApi({
       query: (body) => ({ url: "/auth/mfa", method: "DELETE", body }),
       invalidatesTags: ["AuthUser"],
     }),
+    registerOrganization: build.mutation<
+      ApiSuccess<RegisterOrganizationResponse>,
+      RegisterOrganizationArgs
+    >({
+      query: (body) => ({
+        url: "/auth/register",
+        method: "POST",
+        body,
+      }),
+    }),
+    verifyEmail: build.mutation<ApiSuccess<VerifyEmailResponse>, VerifyEmailArgs>({
+      query: (body) => ({ url: "/auth/verify-email", method: "POST", body }),
+    }),
+    resendVerification: build.mutation<
+      ApiSuccess<ResendVerificationResponse>,
+      ResendVerificationArgs
+    >({
+      query: (body) => ({
+        url: "/auth/resend-verification",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["AuthUser"],
+    }),
+    registrationStatus: build.query<
+      ApiSuccess<RegistrationStatusResponse>,
+      void
+    >({
+      query: () => ({ url: "/auth/registration-status" }),
+      providesTags: ["AuthUser"],
+    }),
     mfaRegenerateRecoveryCodes: build.mutation<
       ApiSuccess<RecoveryCodesResponse>,
       { password: string }
@@ -217,9 +368,12 @@ export const authApi = createApi({
 });
 
 export const {
+  usePlatformHealthQuery,
   useLoginMutation,
   useRefreshMutation,
   useMeQuery,
+  useOrganizationMembershipsQuery,
+  useSwitchOrganizationMutation,
   useLogoutMutation,
   useAcceptInvitationMutation,
   useForgotPasswordMutation,
@@ -230,6 +384,10 @@ export const {
   useMfaEnrollMutation,
   useMfaVerifyEnrollmentMutation,
   useMfaDisableMutation,
+  useRegisterOrganizationMutation,
+  useVerifyEmailMutation,
+  useResendVerificationMutation,
+  useRegistrationStatusQuery,
   useMfaRegenerateRecoveryCodesMutation,
   useListSessionsQuery,
   useRevokeSessionMutation,
@@ -270,7 +428,8 @@ export async function runLogout(dispatch: AppDispatch): Promise<void> {
   } catch {
     /* the local session is cleared regardless of the server outcome */
   } finally {
-    TokenStore.clearRefresh();
+    dispatch(logout());
+    TokenStore.reset();
   }
 }
 

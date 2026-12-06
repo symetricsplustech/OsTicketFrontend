@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Bell, X } from "lucide-react";
-import { useListNotificationLogsQuery } from "@services/tenantadmin";
+import { useListNotificationLogsQuery } from "@services/organizationadmin";
 import { cn } from "@utils/cn";
 
 function timeAgo(date: Date): string {

@@ -33,7 +33,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
             </p>
             <div className="mt-6 flex justify-center gap-3">
               <button
-                onClick={() => window.location.reload()}
+                onClick={() => this.setState({ hasError: false })}
                 className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800"
               >
                 Refresh

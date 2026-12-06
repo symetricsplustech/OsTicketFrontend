@@ -52,28 +52,23 @@ export const MY_ACCOUNT_PANELS: ConfigPanelConfig[] = [
       {
         key: "emailNotifications",
         label: "Email Notifications",
-        type: "textarea",
-        help: "JSON preferences for which emails you receive.",
+        type: "boolean",
       },
     ],
     useGet: asQueryHook(useGetMyPreferencesQuery),
     useUpdate: asMutationHook(useUpdateMyPreferencesMutation),
     getValues: (payload) => {
-      const value = (payload &&
-        typeof payload === "object" &&
-        (payload as { data?: unknown }).data) as
-        Record<string, unknown> | undefined;
+      const value =
+        payload && typeof payload === "object"
+          ? (payload as Record<string, unknown>)
+          : undefined;
       return {
         timezone: String(value?.timezone ?? ""),
         locale: String(value?.locale ?? ""),
         theme: String(value?.theme ?? "system"),
         density: String(value?.density ?? "comfortable"),
         landingPage: String(value?.landingPage ?? ""),
-        emailNotifications: JSON.stringify(
-          value?.emailNotifications ?? {},
-          null,
-          2,
-        ),
+        emailNotifications: value?.emailNotifications !== false,
       };
     },
     buildBody: (values) => ({
@@ -82,13 +77,7 @@ export const MY_ACCOUNT_PANELS: ConfigPanelConfig[] = [
       theme: String(values.theme ?? "system"),
       density: String(values.density ?? "comfortable"),
       landingPage: String(values.landingPage ?? ""),
-      emailNotifications: (() => {
-        try {
-          return JSON.parse(String(values.emailNotifications ?? "{}"));
-        } catch {
-          return {};
-        }
-      })(),
+      emailNotifications: Boolean(values.emailNotifications),
     }),
   },
 ];

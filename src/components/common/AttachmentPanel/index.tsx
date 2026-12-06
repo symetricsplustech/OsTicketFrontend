@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   Paperclip,
   Image,
@@ -69,6 +69,19 @@ export function AttachmentPanel({
 }: AttachmentPanelProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const uploadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimers = () => {
+    if (errorTimer.current) clearTimeout(errorTimer.current);
+    if (uploadTimer.current) clearTimeout(uploadTimer.current);
+  };
+
+  // Clear pending timers on unmount so no state updates fire after the
+  // component is removed from the DOM.
+  useEffect(() => {
+    return () => clearTimers();
+  }, []);
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
@@ -77,11 +90,12 @@ export function AttachmentPanel({
     if (maxSize) {
       const maxBytes = parseInt(maxSize) * 1024 * 1024;
       for (const file of files) {
-        if (file.size > maxBytes) {
-          setError(`File ${file.name} exceeds maximum size of ${maxSize}MB`);
-          setTimeout(() => setError(null), 5000);
-          return;
-        }
+          if (file.size > maxBytes) {
+            setError(`File ${file.name} exceeds maximum size of ${maxSize}MB`);
+            if (errorTimer.current) clearTimeout(errorTimer.current);
+            errorTimer.current = setTimeout(() => setError(null), 5000);
+            return;
+          }
       }
     }
 
@@ -92,7 +106,8 @@ export function AttachmentPanel({
           setError(
             `File type not allowed. Allowed: ${allowedTypes.join(", ")}`,
           );
-          setTimeout(() => setError(null), 5000);
+          if (errorTimer.current) clearTimeout(errorTimer.current);
+          errorTimer.current = setTimeout(() => setError(null), 5000);
           return;
         }
       }
@@ -101,7 +116,11 @@ export function AttachmentPanel({
     setIsUploading(true);
     setError(null);
     onUpload?.(files);
-    setTimeout(() => setIsUploading(false), 1000);
+    if (uploadTimer.current) clearTimeout(uploadTimer.current);
+    uploadTimer.current = setTimeout(() => {
+      setIsUploading(false);
+      uploadTimer.current = null;
+    }, 1000);
   };
 
   if (loading) {

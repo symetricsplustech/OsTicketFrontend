@@ -12,13 +12,13 @@ export const SAAS_ADMIN_PATHS = {
   dashboard: {
     overview: build("dashboard", "overview"),
   },
-  tenants: {
-    all: build("tenants", "all-tenants"),
-    create: build("tenants", "create-tenant"),
-    details: (tenantId: string) => build("tenants", "details", tenantId),
-    configuration: (tenantId: string) =>
-      build("tenants", "configuration", tenantId),
-    status: build("tenants", "status"),
+  organizations: {
+    all: build("organizations", "all-organizations"),
+    create: build("organizations", "create-organization"),
+    details: (organizationId: string) => build("organizations", "details", organizationId),
+    configuration: (organizationId: string) =>
+      build("organizations", "configuration", organizationId),
+    status: build("organizations", "status"),
   },
   staff: {
     accounts: build("staff-management", "staff-accounts"),

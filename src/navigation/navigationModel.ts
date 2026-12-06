@@ -393,7 +393,7 @@ const AREA_SEEDS: AreaSeed[] = [
   {
     key: "administration",
     label: "Administration",
-    description: "Tenant configuration, people, access and audit",
+    description: "Organization configuration, people, access and audit",
     icon: Building2,
     items: [
       {
@@ -401,14 +401,14 @@ const AREA_SEEDS: AreaSeed[] = [
         label: "Instance",
         phase: 0,
         module: "instance",
-        permissions: ["tenant.settings.read", "tenant.settings.update"],
+        permissions: ["settings.read", "settings.manage"],
       },
       {
         key: "authentication",
         label: "Authentication & SSO",
         phase: 0,
         module: "identity",
-        permissions: ["tenant.security.manage", "tenant.user.read"],
+        permissions: ["security.manage", "users.read"],
       },
       {
         key: "organization",
@@ -416,9 +416,9 @@ const AREA_SEEDS: AreaSeed[] = [
         phase: 0,
         module: "organization",
         permissions: [
-          "tenant.organization.read",
-          "tenant.department.read",
-          "tenant.location.read",
+          "organization.read",
+          "departments.read",
+          "locations.read",
         ],
       },
       {
@@ -426,28 +426,28 @@ const AREA_SEEDS: AreaSeed[] = [
         label: "Users",
         phase: 0,
         module: "users",
-        permissions: ["tenant.user.read", "users.read"],
+        permissions: ["users.read"],
       },
       {
         key: "groups",
         label: "Groups",
         phase: 0,
         module: "groups",
-        permissions: ["tenant.group.read", "teams.read"],
+        permissions: ["teams.read"],
       },
       {
         key: "assignment-groups",
         label: "Assignment Groups",
         phase: 0,
         module: "assignment-groups",
-        permissions: ["tenant.group.read", "tenant.group.assign"],
+        permissions: ["teams.read", "teams.queues.manage"],
       },
       {
         key: "roles",
         label: "Roles & Access",
         phase: 0,
         module: "roles",
-        permissions: ["tenant.role.read", "tenant.permission.read"],
+        permissions: ["roles.read", "permissions.read"],
       },
       {
         key: "delegation",
@@ -461,14 +461,14 @@ const AREA_SEEDS: AreaSeed[] = [
         label: "System Preferences",
         phase: 0,
         module: "preferences",
-        permissions: ["tenant.settings.read"],
+        permissions: ["settings.read"],
       },
       {
         key: "audit",
         label: "Audit",
         phase: 0,
         module: "audit",
-        permissions: ["audit.read", "audit.*", "tenant.security.audit"],
+        permissions: ["audit.read", "audit.*"],
       },
     ],
   },

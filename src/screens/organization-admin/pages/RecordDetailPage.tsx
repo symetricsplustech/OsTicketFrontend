@@ -14,7 +14,7 @@ interface RecordDetailPageProps {
  * destinations without a backend record source. It intentionally renders NO
  * fabricated attributes, activity timeline or related records — those were
  * demo-only and have been removed. Records reachable through
- * `TENANT_RESOURCE_LISTS` use `OrganizationResourceDetailScreen` instead.
+ * `ORGANIZATION_RESOURCE_LISTS` use `OrganizationResourceDetailScreen` instead.
  */
 export function RecordDetailPage({
   section,

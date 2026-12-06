@@ -18,8 +18,8 @@ import {
   useUpdateLocalizationSettingsMutation,
   useGetMaintenanceQuery,
   useUpdateMaintenanceMutation,
-  useListAllTenantDomainsQuery,
-  useCreateTenantDomainMutation,
+  useListAllOrganizationDomainsQuery,
+  useCreateOrganizationDomainMutation,
 } from "@services/saasadmin";
 
 const SECTION = "Platform Settings";
@@ -62,10 +62,10 @@ export const PLATFORM_SETTINGS_LISTS: ResourceListConfig[] = [
   {
     path: "/saas-admin/platform-settings/domains",
     title: "Custom Domains",
-    description: "Custom domains provisioned for tenants.",
+    description: "Custom domains provisioned for organizations.",
     sectionLabel: SECTION,
     rowId: "domain",
-    source: { kind: "api", useList: asQueryHook(useListAllTenantDomainsQuery) },
+    source: { kind: "api", useList: asQueryHook(useListAllOrganizationDomainsQuery) },
     columns: [
       {
         key: "domain",
@@ -77,11 +77,11 @@ export const PLATFORM_SETTINGS_LISTS: ResourceListConfig[] = [
         ),
       },
       {
-        key: "tenant.name",
-        header: "Tenant",
+        key: "organization.name",
+        header: "Organization",
         render: (r) => (
           <span className="text-sm text-slate-700">
-            {String((r.tenant as { name?: string } | undefined)?.name ?? "—")}
+            {String((r.organization as { name?: string } | undefined)?.name ?? "—")}
           </span>
         ),
       },
@@ -93,7 +93,7 @@ export const PLATFORM_SETTINGS_LISTS: ResourceListConfig[] = [
       dateCol("activatedAt", "Activated"),
     ],
     searchable: (r) =>
-      `${r.domain} ${(r.tenant as { name?: string } | undefined)?.name ?? ""}`,
+      `${r.domain} ${(r.organization as { name?: string } | undefined)?.name ?? ""}`,
     create: {
       title: "Add Custom Domain",
       fields: [
@@ -106,18 +106,31 @@ export const PLATFORM_SETTINGS_LISTS: ResourceListConfig[] = [
           help: "Fully-qualified domain name to register.",
         },
         {
-          key: "tenantId",
-          label: "Tenant",
+          key: "type",
+          label: "Domain Type",
           type: "select",
-          optionsSource: "tenants",
+          options: [
+            { value: "CUSTOM", label: "Custom domain" },
+            { value: "SUBDOMAIN", label: "Platform subdomain" },
+          ],
+          defaultValue: "CUSTOM",
+        },
+        {
+          key: "organizationId",
+          label: "Organization",
+          type: "select",
+          optionsSource: "organizations",
           required: true,
-          help: "Domain is registered for the selected tenant.",
+          help: "Domain is registered for the selected organization.",
         },
       ],
-      useCreate: asMutationHook(useCreateTenantDomainMutation),
+      useCreate: asMutationHook(useCreateOrganizationDomainMutation),
       buildBody: (values) => ({
-        tenantId: String(values.tenantId ?? ""),
-        body: { domain: String(values.domain ?? "") },
+        organizationId: String(values.organizationId ?? ""),
+        body: {
+          domain: String(values.domain ?? ""),
+          type: String(values.type ?? "CUSTOM"),
+        },
       }),
     },
     stats: [
@@ -184,7 +197,17 @@ export const PLATFORM_SETTINGS_PANELS: ConfigPanelConfig[] = [
     fields: [
       { key: "defaultTimezone", label: "Default Timezone", type: "text" },
       { key: "defaultLocale", label: "Default Locale", type: "text" },
-      { key: "dateFormat", label: "Date Format", type: "text" },
+      {
+        key: "dateFormat",
+        label: "Date Format",
+        type: "select",
+        options: [
+          { value: "ISO", label: "ISO" },
+          { value: "US", label: "US" },
+          { value: "EU", label: "EU" },
+          { value: "LONG", label: "Long format" },
+        ],
+      },
     ],
     useGet: asQueryHook(useGetLocalizationSettingsQuery),
     useUpdate: asMutationHook(useUpdateLocalizationSettingsMutation),

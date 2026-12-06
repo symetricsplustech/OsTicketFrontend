@@ -1,10 +1,8 @@
 import {
   Network,
-  KeyRound,
   Globe,
   ClipboardList,
   RotateCw,
-  Ban,
   Power,
   PowerOff,
   Send,
@@ -27,10 +25,6 @@ import {
   useTestIntegrationMutation,
   useEnableIntegrationMutation,
   useDisableIntegrationMutation,
-  useListApiKeysQuery,
-  useCreateApiKeyMutation,
-  useRotateApiKeyMutation,
-  useRevokeApiKeyMutation,
   useListWebhooksQuery,
   useCreateWebhookMutation,
   useEnableWebhookMutation,
@@ -134,10 +128,31 @@ export const INTEGRATIONS_API_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "key", label: "Key", type: "text", required: true },
         { key: "name", label: "Name", type: "text", required: true },
-        { key: "provider", label: "Provider", type: "text" },
+        { key: "provider", label: "Provider", type: "text", required: true },
         { key: "category", label: "Category", type: "text" },
+        { key: "description", label: "Description", type: "textarea" },
+        {
+          key: "config",
+          label: "Configuration (JSON)",
+          type: "json",
+          jsonShape: "object",
+          help: "Optional non-empty JSON object. Do not enter secrets here.",
+          placeholder: '{"endpoint":"https://api.example.com"}',
+        },
+        {
+          key: "isEnabled",
+          label: "Enabled",
+          type: "boolean",
+          defaultValue: false,
+        },
       ],
       useCreate: asMutationHook(useCreateIntegrationMutation),
+      buildBody: (values) => ({
+        ...values,
+        ...(typeof values.config === "string" && values.config.trim()
+          ? { config: JSON.parse(values.config) }
+          : {}),
+      }),
     },
     stats: [
       {
@@ -153,87 +168,6 @@ export const INTEGRATIONS_API_LISTS: ResourceListConfig[] = [
           rows.filter((r) => r.status === "ENABLED" || r.isEnabled).length,
         color: "success",
         icon: <Network className="h-5 w-5" />,
-      },
-    ],
-  },
-  {
-    path: "/saas-admin/integrations-api/api-keys",
-    title: "API Keys",
-    description: "Platform API keys with scoped access and rotation.",
-    sectionLabel: SECTION,
-    rowId: "keyId",
-    source: { kind: "api", useList: asQueryHook(useListApiKeysQuery) },
-    columns: [
-      textCol("name", "Name"),
-      {
-        key: "keyPrefix",
-        header: "Key Prefix",
-        render: (r) => (
-          <span className="font-mono text-xs">
-            {String(r.keyPrefix ?? "—")}
-          </span>
-        ),
-      },
-      textCol("scopes", "Scopes"),
-      dateCol("lastUsedAt", "Last Used"),
-      dateCol("expiresAt", "Expires"),
-      textCol("revokedAt", "Revoked"),
-    ],
-    searchable: (r) => `${r.name} ${r.keyPrefix}`,
-    actions: [
-      {
-        label: "Rotate",
-        icon: <RotateCw className="h-3.5 w-3.5" />,
-        useAction: asMutationHook(useRotateApiKeyMutation),
-        buildArg: (row) => String(row.keyId ?? row.id),
-        confirm: (row) =>
-          `Rotate the API key "${row.name}"? The current secret will be revoked immediately and a new secret issued.`,
-        successMessage: "API key rotated.",
-        reveal: secretReveal("API Key Rotated", "New Secret"),
-        show: (row) => !row.revokedAt,
-      },
-      {
-        label: "Revoke",
-        icon: <Ban className="h-3.5 w-3.5" />,
-        variant: "danger",
-        useAction: asMutationHook(useRevokeApiKeyMutation),
-        buildArg: (row) => String(row.keyId ?? row.id),
-        confirm: (row) =>
-          `Revoke the API key "${row.name}"? Applications using it will lose access immediately.`,
-        successMessage: "API key revoked.",
-        show: (row) => !row.revokedAt,
-      },
-    ],
-    create: {
-      title: "Create API Key",
-      description: "The secret is shown once after creation.",
-      fields: [
-        { key: "name", label: "Name", type: "text", required: true },
-        {
-          key: "scopes",
-          label: "Scopes",
-          type: "text",
-          help: "Comma-separated scopes",
-        },
-        { key: "tenantId", label: "Tenant (optional)", type: "text" },
-      ],
-      useCreate: asMutationHook(useCreateApiKeyMutation),
-      successMessage: "API key created.",
-      reveal: secretReveal("API Key Created", "Secret"),
-    },
-    stats: [
-      {
-        key: "total",
-        label: "API Keys",
-        compute: (rows) => rows.length,
-        icon: <KeyRound className="h-5 w-5" />,
-      },
-      {
-        key: "active",
-        label: "Active",
-        compute: (rows) => rows.filter((r) => !r.revokedAt).length,
-        color: "success",
-        icon: <KeyRound className="h-5 w-5" />,
       },
     ],
   },
@@ -296,15 +230,38 @@ export const INTEGRATIONS_API_LISTS: ResourceListConfig[] = [
       title: "Create Webhook",
       fields: [
         { key: "name", label: "Name", type: "text", required: true },
-        { key: "url", label: "URL", type: "text", required: true },
+        {
+          key: "description",
+          label: "Description",
+          type: "textarea",
+        },
+        {
+          key: "url",
+          label: "Destination URL",
+          type: "text",
+          required: true,
+          placeholder: "https://hooks.example.com/events",
+        },
         {
           key: "eventKeys",
           label: "Event Keys",
-          type: "text",
-          help: "Comma-separated",
+          type: "multiselect",
+          optionsSource: "webhook-event-keys",
+          required: true,
+          help: "Select one or more events subscribed by this endpoint.",
+        },
+        {
+          key: "isEnabled",
+          label: "Enabled",
+          type: "boolean",
+          defaultValue: true,
         },
       ],
       useCreate: asMutationHook(useCreateWebhookMutation),
+      buildBody: (values) => ({
+        ...values,
+        eventKeys: Array.isArray(values.eventKeys) ? values.eventKeys : [],
+      }),
       successMessage: "Webhook created.",
       reveal: secretReveal("Webhook Created", "Signing Secret"),
     },
@@ -321,38 +278,6 @@ export const INTEGRATIONS_API_LISTS: ResourceListConfig[] = [
         compute: (rows) => rows.filter((r) => r.isEnabled).length,
         color: "success",
         icon: <Globe className="h-5 w-5" />,
-      },
-    ],
-  },
-  {
-    path: "/saas-admin/integrations-api/oauth",
-    title: "OAuth Applications",
-    description:
-      "API-key-backed applications that provision OAuth client access.",
-    sectionLabel: SECTION,
-    rowId: "keyId",
-    source: { kind: "api", useList: asQueryHook(useListApiKeysQuery) },
-    columns: [
-      textCol("name", "Application"),
-      {
-        key: "keyPrefix",
-        header: "Client Prefix",
-        render: (r) => (
-          <span className="font-mono text-xs">
-            {String(r.keyPrefix ?? "—")}
-          </span>
-        ),
-      },
-      textCol("scopes", "Scopes"),
-      dateCol("lastUsedAt", "Last Used"),
-    ],
-    searchable: (r) => `${r.name} ${r.keyPrefix}`,
-    stats: [
-      {
-        key: "total",
-        label: "Applications",
-        compute: (rows) => rows.length,
-        icon: <Network className="h-5 w-5" />,
       },
     ],
   },
@@ -399,7 +324,13 @@ export const INTEGRATIONS_API_PANELS: ConfigPanelConfig[] = [
       "Security settings that govern single sign-on and session policy.",
     sectionLabel: SECTION,
     fields: [
-      { key: "passwordPolicy", label: "Password Policy", type: "textarea" },
+      {
+        key: "passwordPolicy",
+        label: "Password Policy",
+        type: "json",
+        jsonShape: "object",
+        allowEmptyJson: true,
+      },
       {
         key: "sessionTimeoutMinutes",
         label: "Session Timeout (min)",
@@ -420,7 +351,10 @@ export const INTEGRATIONS_API_PANELS: ConfigPanelConfig[] = [
         (payload as { data?: unknown }).data) as
         Record<string, unknown> | undefined;
       return {
-        passwordPolicy: JSON.stringify(value?.passwordPolicy ?? "", null, 2),
+        passwordPolicy:
+          typeof value?.passwordPolicy === "string"
+            ? value.passwordPolicy
+            : JSON.stringify(value?.passwordPolicy ?? {}, null, 2),
         sessionTimeoutMinutes: Number(value?.sessionTimeoutMinutes ?? 60),
         requireMfaForStaff: Boolean(value?.requireMfaForStaff),
         ipAllowlist: Array.isArray(value?.ipAllowlist)
@@ -428,15 +362,24 @@ export const INTEGRATIONS_API_PANELS: ConfigPanelConfig[] = [
           : String(value?.ipAllowlist ?? ""),
       };
     },
-    buildBody: (values) => ({
-      passwordPolicy: String(values.passwordPolicy ?? ""),
-      sessionTimeoutMinutes: Number(values.sessionTimeoutMinutes ?? 60),
-      requireMfaForStaff: Boolean(values.requireMfaForStaff),
-      ipAllowlist: String(values.ipAllowlist ?? "")
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-    }),
+    buildBody: (values) => {
+      const sessionTimeoutMinutes = String(
+        values.sessionTimeoutMinutes ?? "",
+      ).trim();
+      return {
+        ...(String(values.passwordPolicy ?? "").trim()
+          ? { passwordPolicy: JSON.parse(String(values.passwordPolicy)) }
+          : {}),
+        ...(sessionTimeoutMinutes
+          ? { sessionTimeoutMinutes: Number(sessionTimeoutMinutes) }
+          : {}),
+        requireMfaForStaff: Boolean(values.requireMfaForStaff),
+        ipAllowlist: String(values.ipAllowlist ?? "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      };
+    },
     savedMessage: "SSO settings saved.",
   },
 ];

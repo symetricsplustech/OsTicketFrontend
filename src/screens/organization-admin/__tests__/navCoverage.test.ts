@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { matchRoutes } from "react-router-dom";
 import {
   ORGANIZATION_ADMIN_NAVIGATION,
   ORGANIZATION_ADMIN_BASE_PATH,
 } from "@/navigation/organizationAdminNavigation.tsx";
-import { TENANT_RESOURCE_LISTS, TENANT_RESOURCE_PANELS } from "../resources";
-import { TENANT_SCREEN_ROUTES } from "../pages/tenant";
+import { ORGANIZATION_RESOURCE_LISTS, ORGANIZATION_RESOURCE_PANELS } from "../resources";
+import { ORGANIZATION_SCREEN_ROUTES } from "../pages/organization";
 
 function relative(path: string): string {
   return path.startsWith(`${ORGANIZATION_ADMIN_BASE_PATH}/`)
@@ -19,6 +20,8 @@ function relative(path: string): string {
  * added here after review.
  */
 const HONEST_LEFTOVERS: ReadonlySet<string> = new Set([
+  "dashboard/my-tasks-and-approvals",
+  "dashboard/service-availability-summary",
   "change-management/blackout-periods",
   "change-management/cab-members",
   "change-management/change-advisory-board",
@@ -78,6 +81,7 @@ const HONEST_LEFTOVERS: ReadonlySet<string> = new Set([
   "release-management/release-validation",
   "release-management/rollback-plans",
   "request-management/request-assignment-rules",
+  "sla-service-performance/breach-notifications",
   "request-management/request-categories",
   "request-management/request-closure-rules",
   "request-management/request-fulfillment-rules",
@@ -106,6 +110,9 @@ const HONEST_LEFTOVERS: ReadonlySet<string> = new Set([
   "teams-on-call/handover-rules",
   "teams-on-call/team-availability",
   "workflow-automation/workflow-templates",
+  "field-service/field-jobs",
+  "field-service/engineer-schedules",
+  "field-service/site-visits",
 ]);
 
 function navLeafPaths(): string[] {
@@ -124,9 +131,9 @@ function navLeafPaths(): string[] {
 
 async function coveredPaths(): Promise<Set<string>> {
   const covered = new Set<string>([
-    ...TENANT_RESOURCE_LISTS.map((c) => relative(c.path)),
-    ...TENANT_RESOURCE_PANELS.map((c) => relative(c.path)),
-    ...TENANT_SCREEN_ROUTES.map((r) => r.path),
+    ...ORGANIZATION_RESOURCE_LISTS.map((c) => relative(c.path)),
+    ...ORGANIZATION_RESOURCE_PANELS.map((c) => relative(c.path)),
+    ...ORGANIZATION_SCREEN_ROUTES.map((r) => r.path),
     "customers/customer-directory",
     "customers/create-customer",
     "customers/customer-contacts",
@@ -134,8 +141,17 @@ async function coveredPaths(): Promise<Set<string>> {
     "customers/service-locations",
     "customers/customer-ticket-history",
   ]);
-  const { LEAF_ALIASES } = await import("../organizationAdminRoutes");
+  const { LEAF_ALIASES, ORGANIZATION_ADMIN_ROUTES } = await import(
+    "../organizationAdminRoutes"
+  );
   for (const [from] of LEAF_ALIASES) covered.add(from);
+  for (const root of ORGANIZATION_ADMIN_ROUTES) {
+    for (const child of root.children ?? []) {
+      if (child.path && !child.path.includes(":")) {
+        covered.add(child.path);
+      }
+    }
+  }
   return covered;
 }
 
@@ -151,5 +167,63 @@ describe("org-admin nav coverage", () => {
       `New nav leaves must be wired to a real backend screen or added to ` +
         `HONEST_LEFTOVERS after review:\n  ${unexpected.join("\n  ")}`,
     ).toEqual([]);
+  }, 15_000);
+
+  it("uses the route parameter names expected by detail screens", async () => {
+    const { ORGANIZATION_ADMIN_ROUTES } = await import(
+      "../organizationAdminRoutes"
+    );
+    const idRoutes = [
+      "problem-management/all-problems",
+      "change-management/all-change-requests",
+      "request-management/all-service-requests",
+      "cmdb-assets/asset-management/all-assets",
+      "incident-management/major-incident-management",
+      "workflow-automation/workflow-definitions",
+      "organization-users/user-management/all-users",
+      "roles-access-control/roles/all-roles",
+      "organization-users/organization-structure/departments",
+      "sla-service-performance/sla-policies",
+      "customers/customer-directory",
+      "service-catalog/knowledge-articles",
+      "knowledge-management/knowledge-articles",
+      "service-catalog/catalog-items",
+      "cmdb-assets/cmdb/all-cis",
+      "cmdb-assets/cmdb/configuration-items",
+      "service-delivery/interactions",
+      "field-service/work-orders",
+    ];
+
+    for (const routePath of idRoutes) {
+      const matches = matchRoutes(
+        ORGANIZATION_ADMIN_ROUTES,
+        `/organization/${routePath}/record-1`,
+      );
+      expect(matches?.[matches.length - 1]?.params.id, routePath).toBe(
+        "record-1",
+      );
+    }
+
+    const incidentMatches = matchRoutes(
+      ORGANIZATION_ADMIN_ROUTES,
+      "/organization/service-desk/all-service-desk-tickets/incident-1",
+    );
+    expect(
+      incidentMatches?.[incidentMatches.length - 1]?.params.incidentId,
+    ).toBe("incident-1");
+
+    const approvalMatches = matchRoutes(
+      ORGANIZATION_ADMIN_ROUTES,
+      "/organization/approvals/all-approvals/approval-1",
+    );
+    expect(
+      approvalMatches?.[approvalMatches.length - 1]?.params.approvalId,
+    ).toBe("approval-1");
+  }, 15_000);
+
+  it("registers each API-backed resource path only once", () => {
+    const paths = ORGANIZATION_RESOURCE_LISTS.map((resource) => resource.path);
+    const duplicates = paths.filter((path, index) => paths.indexOf(path) !== index);
+    expect(duplicates, `Duplicate resource paths: ${duplicates.join(", ")}`).toEqual([]);
   });
 });

@@ -94,54 +94,54 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
     ],
   },
   {
-    key: "tenants",
-    label: "Tenant Management",
-    description: "Manage all tenants on the platform",
+    key: "organizations",
+    label: "Organization Management",
+    description: "Manage all organizations on the platform",
     icon: Building2,
-    areas: ["tenants"],
+    areas: ["organizations"],
     items: [
       {
-        key: "all-tenants",
-        label: "All Tenants",
-        hint: "Browse, search and manage every tenant",
-        path: "/saas-admin/tenants/all-tenants",
+        key: "all-organizations",
+        label: "All Organizations",
+        hint: "Browse, search and manage every organization",
+        path: "/saas-admin/organizations/all-organizations",
         icon: Building2,
-        screen: "AllTenantsScreen",
+        screen: "AllOrganizationsScreen",
       },
       {
-        key: "create-tenant",
-        label: "Create Tenant",
-        hint: "Provision a new tenant",
-        path: "/saas-admin/tenants/create-tenant",
+        key: "create-organization",
+        label: "Create Organization",
+        hint: "Provision a new organization",
+        path: "/saas-admin/organizations/create-organization",
         icon: Package,
-        screen: "CreateTenantScreen",
+        screen: "CreateOrganizationScreen",
         hidden: true,
       },
       {
-        key: "tenant-details",
-        label: "Tenant Details",
-        hint: "View and manage tenant profile",
-        path: "/saas-admin/tenants/details/:tenantId",
+        key: "organization-details",
+        label: "Organization Details",
+        hint: "View and manage organization profile",
+        path: "/saas-admin/organizations/details/:organizationId",
         icon: FileText,
-        screen: "TenantDetailsScreen",
+        screen: "OrganizationDetailsScreen",
         hidden: true,
       },
       {
-        key: "tenant-configuration",
-        label: "Tenant Configuration",
-        hint: "Configure tenant settings",
-        path: "/saas-admin/tenants/configuration/:tenantId",
+        key: "organization-configuration",
+        label: "Organization Configuration",
+        hint: "Configure organization settings",
+        path: "/saas-admin/organizations/configuration/:organizationId",
         icon: Settings,
-        screen: "TenantConfigurationScreen",
+        screen: "OrganizationConfigurationScreen",
         hidden: true,
       },
       {
-        key: "tenant-status",
-        label: "Tenant Status & Suspension",
-        hint: "Manage tenant status and suspensions",
-        path: "/saas-admin/tenants/status",
+        key: "organization-status",
+        label: "Organization Status & Suspension",
+        hint: "Manage organization status and suspensions",
+        path: "/saas-admin/organizations/status",
         icon: AlertTriangle,
-        screen: "TenantStatusScreen",
+        screen: "OrganizationStatusScreen",
       },
     ],
   },
@@ -160,6 +160,7 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
         icon: FileText,
         screen: "StaffDetailsScreen",
         hidden: true,
+        areas: ["staff"],
       },
       {
         key: "staff-edit",
@@ -169,6 +170,7 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
         icon: Settings,
         screen: "StaffEditScreen",
         hidden: true,
+        areas: ["staff"],
       },
       {
         key: "all-staff",
@@ -177,6 +179,7 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
         path: "/saas-admin/staff-management/staff-accounts",
         icon: Users,
         screen: "StaffAccountsScreen",
+        areas: ["staff"],
       },
       {
         key: "create-staff",
@@ -186,6 +189,7 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
         icon: UserPlus,
         screen: "CreateStaffScreen",
         hidden: true,
+        areas: ["staff"],
       },
       {
         key: "roles-management",
@@ -194,14 +198,16 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
         path: "/saas-admin/staff-management/roles",
         icon: ShieldCheck,
         screen: "RolesManagementScreen",
+        areas: ["roles"],
       },
       {
         key: "permissions-management",
-        label: "Permissions Management",
-        hint: "Manage permission grants",
+        label: "Role Permission Matrix",
+        hint: "Review and manage role permission grants",
         path: "/saas-admin/staff-management/permissions",
         icon: KeyRound,
-        screen: "PermissionsManagementScreen",
+        screen: "RolePermissionMatrixScreen",
+        areas: ["roles"],
       },
       {
         key: "role-assignment",
@@ -211,6 +217,16 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
         icon: UserCheck,
         screen: "RoleAssignmentScreen",
         hidden: true,
+        areas: ["staff"],
+      },
+      {
+        key: "platform-access-reviews",
+        label: "Access Reviews",
+        hint: "Certify platform staff roles and access",
+        path: "/saas-admin/staff-management/access-reviews",
+        icon: ClipboardCheck,
+        screen: "PlatformAccessReviewsScreen",
+        areas: ["audit"],
       },
       {
         key: "access-audit-logs",
@@ -266,8 +282,8 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
   },
   {
     key: "service-management",
-    label: "Service Management",
-    description: "ITSM configuration across tenants",
+    label: "Platform Service Catalog",
+    description: "Global service catalog, templates and availability defaults",
     icon: LifeBuoy,
     areas: ["service-management"],
     items: [
@@ -307,8 +323,8 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
   },
   {
     key: "sla-management",
-    label: "SLA Management",
-    description: "Platform SLA definitions and tracking",
+    label: "Platform SLA Policies",
+    description: "Global SLA definitions and cross-organization breach monitoring",
     icon: ShieldCheck,
     areas: ["sla-management"],
     items: [
@@ -348,8 +364,8 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
   },
   {
     key: "workflow-management",
-    label: "Workflow Management",
-    description: "Automation and workflow orchestration",
+    label: "Platform Workflows & Automation",
+    description: "Platform-wide workflow and automation policies",
     icon: Workflow,
     areas: ["workflow-management"],
     items: [
@@ -443,6 +459,14 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
         screen: "PriorityStatusRulesScreen",
       },
       {
+        key: "classification-categories",
+        label: "Classification Categories",
+        hint: "Manage global and module-specific ITSM categories",
+        path: "/saas-admin/itsm-configuration/classifications",
+        icon: Boxes,
+        screen: "ClassificationCategoriesScreen",
+      },
+      {
         key: "custom-fields",
         label: "Custom Fields",
         hint: "Manage custom fields",
@@ -454,8 +478,8 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
   },
   {
     key: "knowledge-management",
-    label: "Knowledge Management",
-    description: "Platform knowledge base and articles",
+    label: "Platform Knowledge Management",
+    description: "Platform-wide knowledge base and publishing rules",
     icon: BookOpen,
     areas: ["knowledge-management"],
     items: [
@@ -495,8 +519,9 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
   },
   {
     key: "cmdb-asset-management",
-    label: "CMDB & Asset Management",
-    description: "Configuration items and asset tracking",
+    label: "Platform CMDB & Asset Rules",
+    description:
+      "Global schemas and lifecycle rules; organization records stay in Organization Admin",
     icon: Boxes,
     areas: ["cmdb-assets"],
     items: [
@@ -585,8 +610,8 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
   },
   {
     key: "support-management",
-    label: "Support Management",
-    description: "Support operations and ticketing",
+    label: "Platform Customer Support",
+    description: "Platform support tickets, escalation policies and settings",
     icon: LifeBuoy,
     areas: ["support"],
     items: [
@@ -632,12 +657,12 @@ export const SAAS_ADMIN_NAVIGATION: SaasAdminNavigationSection[] = [
         screen: "PlatformOverviewReportScreen",
       },
       {
-        key: "tenant-usage-reports",
-        label: "Tenant Usage Reports",
-        hint: "Tenant usage analytics",
-        path: "/saas-admin/reports-analytics/tenant-usage",
+        key: "organization-usage-reports",
+        label: "Organization Usage Reports",
+        hint: "Organization usage analytics",
+        path: "/saas-admin/reports-analytics/organization-usage",
         icon: Users,
-        screen: "TenantUsageReportsScreen",
+        screen: "OrganizationUsageReportsScreen",
       },
       {
         key: "subscription-reports",
@@ -893,7 +918,7 @@ export function getSaasAdminSidebarSections(): SaasAdminNavigationSection[] {
 
 /**
  * Resolves the permission "grants" required to view an item as backend-style
- * `admin.<area>.*` namespace requirements (e.g. area `tenants` -> `admin.tenants.*`).
+ * `admin.<area>.*` namespace requirements (e.g. area `organizations` -> `admin.organizations.*`).
  * An item without any areas resolves to an empty list (always visible).
  */
 export function itemPermissionGrants(
@@ -918,7 +943,7 @@ export function canViewSaasAdminItem(
 
 /**
  * True when the session holds any SaaS admin (`admin.*`) capability. Users with
- * only tenant/ITSM permissions are not part of the control plane.
+ * only organization/ITSM permissions are not part of the control plane.
  */
 export function canAccessSaasAdmin(permissions: readonly string[]): boolean {
   return permissions.some(

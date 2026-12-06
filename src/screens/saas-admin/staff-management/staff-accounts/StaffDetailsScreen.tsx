@@ -28,6 +28,7 @@ import { formatDate } from "@/screens/saas-admin/components/resource/helpers";
 import { Button, ErrorState } from "@components/common/ui";
 import { SAAS_ADMIN_PATHS } from "@/navigation/saasAdminPaths";
 import { apiErrorMessage } from "@services/http";
+import { useCan } from "@services/authorization/permissions";
 import {
   useActivateStaffMutation,
   useDeactivateStaffMutation,
@@ -75,6 +76,7 @@ const STATUS_VARIANT: Record<string, "active" | "pending" | "suspended"> = {
 
 export function StaffDetailsScreen() {
   const { staffId } = useParams<{ staffId: string }>();
+  const canManageStaff = useCan("admin.staff.manage");
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
   const [sessionToRevoke, setSessionToRevoke] = useState<ApiRecord | null>(
     null,
@@ -144,6 +146,10 @@ export function StaffDetailsScreen() {
   const permissionCodes = Array.isArray(effective.permissions)
     ? (effective.permissions as string[])
     : [];
+  const permissionSources = (effective.sources ?? {}) as Record<
+    string,
+    unknown
+  >;
   const activity = ((activityQuery.data?.data ?? []) as ApiRecord[]).map(
     (event) => ({
       id: String(event.id),
@@ -268,6 +274,21 @@ export function StaffDetailsScreen() {
 
   const sessionsColumns = [
     {
+      key: "id",
+      header: "Session",
+      render: (row: ApiRecord) => {
+        const id = String(row.id ?? "—");
+        return (
+          <span
+            className="block max-w-32 truncate font-mono text-xs text-slate-600"
+            title={id}
+          >
+            {id}
+          </span>
+        );
+      },
+    },
+    {
       key: "userAgent",
       header: "Device",
       render: (row: ApiRecord) => (
@@ -324,7 +345,7 @@ export function StaffDetailsScreen() {
       key: "actions",
       header: "",
       render: (row: ApiRecord) =>
-        row.isActive ? (
+        row.isActive && canManageStaff ? (
           <Button
             variant="ghost"
             size="sm"
@@ -355,17 +376,21 @@ export function StaffDetailsScreen() {
       breadcrumbs={BREADCRUMBS}
       actions={
         <div className="flex flex-wrap gap-2">
-          <Link to={SAAS_ADMIN_PATHS.staff.edit(staffId ?? "")}>
-            <Button variant="outline">
-              <Edit className="h-4 w-4 mr-2" /> Edit
-            </Button>
-          </Link>
-          <Link to={SAAS_ADMIN_PATHS.staff.edit(staffId ?? "")}>
-            <Button variant="outline">
-              <Shield className="h-4 w-4 mr-2" /> Manage Roles
-            </Button>
-          </Link>
-          {status === "invited" ? (
+          {canManageStaff ? (
+            <>
+              <Link to={SAAS_ADMIN_PATHS.staff.edit(staffId ?? "")}>
+                <Button variant="outline">
+                  <Edit className="h-4 w-4 mr-2" /> Edit
+                </Button>
+              </Link>
+              <Link to={SAAS_ADMIN_PATHS.staff.edit(staffId ?? "")}>
+                <Button variant="outline">
+                  <Shield className="h-4 w-4 mr-2" /> Manage Roles
+                </Button>
+              </Link>
+            </>
+          ) : null}
+          {canManageStaff && status === "invited" ? (
             <Button
               variant="outline"
               loading={inviting}
@@ -378,7 +403,7 @@ export function StaffDetailsScreen() {
               <Mail className="h-4 w-4 mr-2" /> Resend Invitation
             </Button>
           ) : null}
-          {status === "active" ? (
+          {canManageStaff && status === "active" ? (
             <Button
               variant="outline"
               className="text-red-600 hover:bg-red-50"
@@ -392,7 +417,8 @@ export function StaffDetailsScreen() {
               <UserX className="h-4 w-4 mr-2" /> Disable
             </Button>
           ) : null}
-          {status === "suspended" || status === "deactivated" ? (
+          {canManageStaff &&
+          (status === "suspended" || status === "deactivated") ? (
             <Button
               variant="outline"
               loading={activating}
@@ -405,7 +431,7 @@ export function StaffDetailsScreen() {
               <UserCheck className="h-4 w-4 mr-2" /> Activate
             </Button>
           ) : null}
-          {status !== "deactivated" ? (
+          {canManageStaff && status !== "deactivated" ? (
             <Button
               variant="ghost"
               loading={revoking}
@@ -418,18 +444,20 @@ export function StaffDetailsScreen() {
               <Clock className="h-4 w-4 mr-2" /> Revoke Sessions
             </Button>
           ) : null}
-          <Button
-            variant="ghost"
-            loading={resetting}
-            onClick={() =>
-              void run("Password reset email sent.", () =>
-                resetPassword(staffId!).unwrap(),
-              )
-            }
-          >
-            <KeyRound className="h-4 w-4 mr-2" /> Reset Password
-          </Button>
-          {status === "suspended" ? (
+          {canManageStaff ? (
+            <Button
+              variant="ghost"
+              loading={resetting}
+              onClick={() =>
+                void run("Password reset email sent.", () =>
+                  resetPassword(staffId!).unwrap(),
+                )
+              }
+            >
+              <KeyRound className="h-4 w-4 mr-2" /> Reset Password
+            </Button>
+          ) : null}
+          {canManageStaff && status === "suspended" ? (
             <Button
               variant="ghost"
               className="text-red-600 hover:bg-red-50"
@@ -601,14 +629,22 @@ export function StaffDetailsScreen() {
             <p className="text-sm text-slate-500">No effective permissions.</p>
           ) : (
             <div className="flex max-h-64 flex-wrap gap-1.5 overflow-y-auto">
-              {permissionCodes.map((code) => (
-                <span
-                  key={code}
-                  className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700"
-                >
-                  {code}
-                </span>
-              ))}
+              {permissionCodes.map((code) => {
+                const roles = Array.isArray(permissionSources[code])
+                  ? permissionSources[code].map(String)
+                  : [];
+                return (
+                  <span
+                    key={code}
+                    className="rounded bg-slate-100 px-2 py-1 font-mono text-[11px] text-slate-700"
+                  >
+                    {code}
+                    <span className="mt-0.5 block font-sans text-[10px] text-slate-500">
+                      Via {roles.length > 0 ? roles.join(", ") : "source unavailable"}
+                    </span>
+                  </span>
+                );
+              })}
             </div>
           )}
         </SectionCard>

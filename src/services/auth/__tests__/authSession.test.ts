@@ -32,7 +32,7 @@ describe("auth session roles", () => {
         },
         role: "support-manager",
         roles: ["support-manager"],
-        permissions: ["admin.dashboard.read", "admin.tenants.read"],
+        permissions: ["admin.dashboard.read", "admin.organizations.read"],
       }),
     );
     expect(next.roles).toEqual(["support-manager"]);
@@ -40,7 +40,7 @@ describe("auth session roles", () => {
     expect(next.role).toBe("support-manager");
     expect(next.permissions).toEqual([
       "admin.dashboard.read",
-      "admin.tenants.read",
+      "admin.organizations.read",
     ]);
   });
 
@@ -67,5 +67,30 @@ describe("auth session roles", () => {
       logout(),
     );
     expect(next.roles).toEqual([]);
+  });
+
+  it("replaces a previously selected organization when a new session is set", () => {
+    const selected = {
+      _id: "organization-1",
+      name: "Acme",
+      status: "ACTIVE",
+    };
+    const next = authReducer(
+      { ...base, selectedInstance: selected },
+      sessionSet({
+        token: "new-token",
+        user: {
+          _id: "staff-1",
+          name: "Platform Staff",
+          email: "staff@example.com",
+          userType: "PLATFORM_STAFF",
+        },
+        selectedInstance: null,
+        instances: [],
+      }),
+    );
+
+    expect(next.selectedInstance).toBeNull();
+    expect(next.instances).toEqual([]);
   });
 });

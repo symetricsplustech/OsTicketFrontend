@@ -191,7 +191,7 @@ export const SYSTEM_ADMINISTRATION_LISTS: ResourceListConfig[] = [
         buildArg: (row) => String(row.jobId ?? row.id),
         confirm: (row) =>
           `Retry job "${String(row.type ?? row.id).slice(0, 24)}"? It will be queued for a fresh attempt.`,
-        successMessage: "Job requeued.",
+        successMessage: "Job retry completed.",
         show: (row) =>
           ["FAILED", "CANCELLED", "DEAD"].includes(
             String(row.status ?? "").toUpperCase(),
@@ -207,7 +207,7 @@ export const SYSTEM_ADMINISTRATION_LISTS: ResourceListConfig[] = [
           `Cancel job "${String(row.type ?? row.id).slice(0, 24)}"? Work in progress will be abandoned.`,
         successMessage: "Job cancelled.",
         show: (row) =>
-          ["QUEUED", "PENDING", "RUNNING", "SCHEDULED"].includes(
+          ["QUEUED"].includes(
             String(row.status ?? "").toUpperCase(),
           ),
       },

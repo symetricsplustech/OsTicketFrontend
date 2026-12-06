@@ -1,5 +1,5 @@
-import type { ResourceListConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig } from "@components/common/resource/types";
+import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useListServiceDeskQueueQuery,
   useListOperatingHoursQuery,
@@ -11,8 +11,9 @@ import {
   useCreateServiceDeskQueueMutation,
   useCreateOperatingHoursMutation,
   useCreateRoutingRuleMutation,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import { statusColumn } from "./columns";
+import { safeJsonParse } from "@/utils/format";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
 const QUEUES_PATH = "/organization/service-desk/assignment-groups";
@@ -41,7 +42,7 @@ const hoursColumns: Column<any>[] = [
 
 const routingColumns: Column<any>[] = [
   { key: "name", header: "Rule", render: (row: any) => row.name },
-  { key: "condition", header: "Condition", render: (row: any) => row.condition || "-" },
+  { key: "conditions", header: "Conditions", render: (row: any) => JSON.stringify(row.conditions ?? {}) },
   { key: "targetQueue", header: "Target Queue", render: (row: any) => row.targetQueue?.name || "-" },
   { key: "priority", header: "Priority", render: (row: any) => row.priority ?? 0 },
   statusColumn<any>("status"),
@@ -85,6 +86,7 @@ export const serviceDeskConfigs: ResourceListConfig[] = [
     path: QUEUES_PATH,
     title: "Assignment Groups",
     description: "Service desk queues and assignment groups",
+    readPermission: "service_desk.read",
     sectionLabel: "Service Desk",
     rowId: "id",
     columns: queueColumns,
@@ -101,6 +103,7 @@ export const serviceDeskConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Queue",
       description: "Create a new service desk queue.",
+      permission: "service_desk.manage",
       fields: [
         { key: "name", label: "Queue name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
@@ -115,6 +118,7 @@ export const serviceDeskConfigs: ResourceListConfig[] = [
     path: HOURS_PATH,
     title: "Support Coverage Calendar",
     description: "Operating hours and support coverage schedules",
+    readPermission: "service_desk.read",
     sectionLabel: "Service Desk",
     rowId: "id",
     columns: hoursColumns,
@@ -131,6 +135,7 @@ export const serviceDeskConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Schedule",
       description: "Create a new operating hours schedule.",
+      permission: "service_desk.manage",
       fields: [
         { key: "name", label: "Schedule name", type: "text", required: true },
         { key: "timezone", label: "Timezone", type: "text", required: true },
@@ -145,6 +150,7 @@ export const serviceDeskConfigs: ResourceListConfig[] = [
     path: ROUTING_PATH,
     title: "Ticket Routing Rules",
     description: "Automatic ticket routing and assignment rules",
+    readPermission: "service_desk.read",
     sectionLabel: "Service Desk",
     rowId: "id",
     columns: routingColumns,
@@ -155,20 +161,26 @@ export const serviceDeskConfigs: ResourceListConfig[] = [
       extractRows: (p: any) => p?.data ?? [],
       extractTotal: (p: any) => p?.meta?.total,
     },
-    searchable: (row: any) => `${row.name} ${row.condition || ""}`,
+    searchable: (row: any) => `${row.name} ${JSON.stringify(row.conditions ?? {})}`,
     pageSize: 20,
     detailPath: (row: any) => `${ROUTING_PATH}/${row.id}`,
     create: {
       title: "Create Routing Rule",
       description: "Create a new ticket routing rule.",
+      permission: "service_desk.routing.manage",
       fields: [
         { key: "name", label: "Rule name", type: "text", required: true },
-        { key: "condition", label: "Condition", type: "textarea", required: true },
-        { key: "targetQueueId", label: "Target queue ID", type: "text", required: true },
+        { key: "conditions", label: "Conditions (JSON object)", type: "textarea" },
+        { key: "queueId", label: "Target queue ID", type: "text" },
         { key: "priority", label: "Priority", type: "number" },
       ],
       useCreate: asMutationHook(useCreateRoutingRuleMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, condition: values.condition, targetQueueId: values.targetQueueId, priority: Number(values.priority) || 0 }),
+      buildBody: (values: Record<string, unknown>) => ({
+        name: values.name,
+        conditions: safeJsonParse<Record<string, unknown>>(values.conditions, {}),
+        queueId: values.queueId,
+        priority: values.priority === "" ? undefined : Number(values.priority),
+      }),
       successMessage: "Routing rule created",
     },
   },
@@ -176,6 +188,7 @@ export const serviceDeskConfigs: ResourceListConfig[] = [
     path: TICKETS_PATH,
     title: "All Service Desk Tickets",
     description: "Tickets routed through the service desk",
+    readPermission: "incidents.read",
     sectionLabel: "Service Desk",
     rowId: "id",
     columns: ticketColumns,
@@ -207,6 +220,7 @@ export const serviceDeskConfigs: ResourceListConfig[] = [
     path: MY_QUEUES_PATH,
     title: "My Organization's Queues",
     description: "Queues serving this organization",
+    readPermission: "service_desk.read",
     sectionLabel: "Service Desk",
     rowId: "id",
     columns: queueColumns,
@@ -225,6 +239,7 @@ export const serviceDeskConfigs: ResourceListConfig[] = [
     path: TICKET_CATS_PATH,
     title: "Ticket Categories",
     description: "Categories used to classify service desk tickets",
+    readPermission: "incident_configuration.read",
     sectionLabel: "Service Desk",
     rowId: "id",
     columns: ticketCatColumns,
@@ -243,6 +258,7 @@ export const serviceDeskConfigs: ResourceListConfig[] = [
     path: TICKET_PRI_PATH,
     title: "Ticket Priority Matrix",
     description: "Priority levels mapped from impact and urgency",
+    readPermission: "incident_configuration.read",
     sectionLabel: "Service Desk",
     rowId: "id",
     columns: ticketPriColumns,
@@ -261,6 +277,7 @@ export const serviceDeskConfigs: ResourceListConfig[] = [
     path: ESCALATION_PATH,
     title: "Escalation Rules",
     description: "Rules that escalate overdue service desk tickets",
+    readPermission: "sla.read",
     sectionLabel: "Service Desk",
     rowId: "id",
     columns: escalationColumns,
@@ -279,6 +296,7 @@ export const serviceDeskConfigs: ResourceListConfig[] = [
     path: OP_HOURS_PATH,
     title: "Service Desk Operating Hours",
     description: "Hours during which the service desk is staffed",
+    readPermission: "service_desk.read",
     sectionLabel: "Service Desk",
     rowId: "id",
     columns: hoursColumns,

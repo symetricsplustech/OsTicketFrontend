@@ -25,7 +25,7 @@ import {
   useCancelWorkflowRunMutation,
 } from "@services/saasadmin";
 
-const SECTION = "Workflow Management";
+const SECTION = "Platform Workflows & Automation";
 
 const templateColumns = (
   title: string,
@@ -70,8 +70,22 @@ const templateColumns = (
       { key: "key", label: "Key", type: "text", required: true },
       { key: "name", label: "Name", type: "text", required: true },
       { key: "description", label: "Description", type: "textarea" },
+      {
+        key: "definition",
+        label: "Workflow Definition (JSON)",
+        type: "json",
+        jsonShape: "object",
+        required: true,
+        placeholder:
+          '{"nodes":[{"id":"start","type":"START","name":"Start","next":["end"]},{"id":"end","type":"END","name":"End"}],"initialNodeId":"start"}',
+        help: "Include exactly one START node, at least one END node, and valid transitions.",
+      },
     ],
     useCreate: asMutationHook(useCreateWorkflowTemplateMutation),
+    buildBody: (values) => ({
+      ...values,
+      definition: JSON.parse(String(values.definition)),
+    }),
   },
   actions: [
     {
@@ -202,7 +216,7 @@ export const WORKFLOW_MANAGEMENT_LISTS: ResourceListConfig[] = [
   {
     path: "/saas-admin/workflow-management/execution-history",
     title: "Execution History",
-    description: "History of workflow executions across tenants.",
+    description: "History of workflow executions across organizations.",
     sectionLabel: SECTION,
     rowId: "id",
     source: { kind: "api", useList: asQueryHook(useListWorkflowRunsQuery) },

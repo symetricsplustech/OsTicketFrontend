@@ -1,5 +1,5 @@
-import type { ResourceListConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig } from "@components/common/resource/types";
+import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useListProblemQuery,
   useListProblemCategoryQuery,
@@ -9,7 +9,8 @@ import {
   useCreateProblemCategoryMutation,
   useCreateRootCauseCategoryMutation,
   useCreateKnownErrorMutation,
-} from "@services/tenantadmin";
+  useReopenKnownErrorMutation,
+} from "@services/organizationadmin";
 import { statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
@@ -22,19 +23,21 @@ const probColumns: Column<any>[] = [
   { key: "id", header: "ID", render: (row: any) => row.id },
   { key: "title", header: "Title", render: (row: any) => row.title },
   { key: "category", header: "Category", render: (row: any) => row.category?.name || "-" },
-  statusColumn<any>("status"),
+  statusColumn<any>("statusKey"),
   { key: "assignee", header: "Assignee", render: (row: any) => row.assignee?.displayName || "Unassigned" },
   { key: "createdAt", header: "Created", render: (row: any) => row.createdAt ? new Date(row.createdAt).toLocaleString() : "-" },
 ];
 
 const catColumns: Column<any>[] = [
   { key: "name", header: "Category", render: (row: any) => row.name },
+  { key: "code", header: "Code", render: (row: any) => row.code },
   { key: "description", header: "Description", render: (row: any) => row.description || "" },
   statusColumn<any>("status"),
 ];
 
 const rootColumns: Column<any>[] = [
   { key: "name", header: "Root Cause Category", render: (row: any) => row.name },
+  { key: "code", header: "Code", render: (row: any) => row.code },
   { key: "description", header: "Description", render: (row: any) => row.description || "" },
   statusColumn<any>("status"),
 ];
@@ -52,6 +55,7 @@ export const problemsConfigs: ResourceListConfig[] = [
     path: PROB_PATH,
     title: "All Problems",
     description: "Problem records and root cause analysis",
+    readPermission: "problems.read",
     sectionLabel: "Problem Management",
     rowId: "id",
     columns: probColumns,
@@ -69,10 +73,11 @@ export const problemsConfigs: ResourceListConfig[] = [
         label: "Status",
         type: "select",
         options: [
-          { label: "Investigating", value: "INVESTIGATING" },
-          { label: "Known Error", value: "KNOWN_ERROR" },
-          { label: "Resolved", value: "RESOLVED" },
-          { label: "Closed", value: "CLOSED" },
+          { label: "New", value: "new" },
+          { label: "Investigating", value: "investigating" },
+          { label: "Known Error", value: "known_error" },
+          { label: "Resolved", value: "resolved" },
+          { label: "Closed", value: "closed" },
         ],
       },
     ],
@@ -81,6 +86,7 @@ export const problemsConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Problem",
       description: "Create a new problem record.",
+      permission: "problems.create",
       fields: [
         { key: "title", label: "Title", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
@@ -95,6 +101,7 @@ export const problemsConfigs: ResourceListConfig[] = [
     path: CAT_PATH,
     title: "Problem Categories",
     description: "Problem categorization",
+    readPermission: "problem_configuration.read",
     sectionLabel: "Problem Management",
     rowId: "id",
     columns: catColumns,
@@ -111,12 +118,14 @@ export const problemsConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Category",
       description: "Create a new problem category.",
+      permission: "problem_configuration.manage",
       fields: [
         { key: "name", label: "Category name", type: "text", required: true },
+        { key: "code", label: "Code", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
       ],
       useCreate: asMutationHook(useCreateProblemCategoryMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, description: values.description }),
+      buildBody: (values: Record<string, unknown>) => ({ name: values.name, code: values.code, description: values.description }),
       successMessage: "Category created",
     },
   },
@@ -124,6 +133,7 @@ export const problemsConfigs: ResourceListConfig[] = [
     path: ROOT_PATH,
     title: "Root Cause Categories",
     description: "Root cause classification",
+    readPermission: "problem_configuration.read",
     sectionLabel: "Problem Management",
     rowId: "id",
     columns: rootColumns,
@@ -140,12 +150,14 @@ export const problemsConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Root Cause Category",
       description: "Create a new root cause category.",
+      permission: "problem_configuration.manage",
       fields: [
         { key: "name", label: "Category name", type: "text", required: true },
+        { key: "code", label: "Code", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
       ],
       useCreate: asMutationHook(useCreateRootCauseCategoryMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, description: values.description }),
+      buildBody: (values: Record<string, unknown>) => ({ name: values.name, code: values.code, description: values.description }),
       successMessage: "Category created",
     },
   },
@@ -153,6 +165,7 @@ export const problemsConfigs: ResourceListConfig[] = [
     path: KE_PATH,
     title: "Known Errors",
     description: "Known errors with documented workarounds",
+    readPermission: "known_errors.read",
     sectionLabel: "Problem Management",
     rowId: "id",
     columns: keColumns,
@@ -166,9 +179,22 @@ export const problemsConfigs: ResourceListConfig[] = [
     searchable: (row: any) => `${row.id} ${row.title} ${row.problem?.title || ""}`,
     pageSize: 20,
     detailPath: (row: any) => `${KE_PATH}/${row.id}`,
+    actions: [
+      {
+        label: "Reopen",
+        permission: "known_errors.manage",
+        useAction: asMutationHook(useReopenKnownErrorMutation),
+        buildArg: (row: any) => ({ id: row.id, body: {} }),
+        variant: "danger",
+        show: (row: any) => row.status !== "REOPENED",
+        confirm: (row: any) => `Reopen known error ${row.id}?`,
+        successMessage: "Known error reopened",
+      },
+    ],
     create: {
       title: "Create Known Error",
       description: "Create a new known error with workaround.",
+      permission: "known_errors.manage",
       fields: [
         { key: "title", label: "Title", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },

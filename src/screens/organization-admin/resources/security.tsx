@@ -1,5 +1,5 @@
-import type { ResourceListConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig } from "@components/common/resource/types";
+import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useListAuditEventsQuery,
   useListSecurityEventsQuery,
@@ -12,8 +12,12 @@ import {
   useCreateAccessPolicyMutation,
   useCreateDelegationMutation,
   useCreateAccessReviewMutation,
-} from "@services/tenantadmin";
+  useStartAccessReviewMutation,
+  useCompleteAccessReviewMutation,
+  useCancelAccessReviewMutation,
+} from "@services/organizationadmin";
 import { statusColumn } from "./columns";
+import { safeJsonParse } from "@/utils/format";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
 const AUDIT_PATH = "/organization/security-audit/organization-audit-logs";
@@ -55,8 +59,8 @@ const sessionColumns: Column<any>[] = [
 
 const accessColumns: Column<any>[] = [
   { key: "name", header: "Policy", render: (row: any) => row.name },
-  { key: "resourceType", header: "Resource", render: (row: any) => row.resourceType },
-  { key: "condition", header: "Condition", render: (row: any) => row.condition || "-" },
+  { key: "policyType", header: "Policy type", render: (row: any) => row.policyType || "-" },
+  { key: "rules", header: "Rules", render: (row: any) => JSON.stringify(row.rules ?? {}) },
   statusColumn<any>("status"),
 ];
 
@@ -72,9 +76,7 @@ const delegationColumns: Column<any>[] = [
 const reviewColumns: Column<any>[] = [
   { key: "name", header: "Campaign", render: (row: any) => row.name },
   { key: "scope", header: "Scope", render: (row: any) => row.scope },
-  { key: "reviewer", header: "Reviewer", render: (row: any) => row.reviewer?.email || "-" },
-  { key: "startDate", header: "Start", render: (row: any) => row.startDate ? new Date(row.startDate).toLocaleDateString() : "-" },
-  { key: "endDate", header: "End", render: (row: any) => row.endDate ? new Date(row.endDate).toLocaleDateString() : "-" },
+  { key: "dueAt", header: "Due", render: (row: any) => row.dueAt ? new Date(row.dueAt).toLocaleDateString() : "-" },
   statusColumn<any>("status"),
 ];
 
@@ -83,6 +85,7 @@ export const securityConfigs: ResourceListConfig[] = [
     path: AUDIT_PATH,
     title: "Organization Audit Logs",
     description: "Complete audit trail of organization activities",
+    readPermission: "audit.read",
     sectionLabel: "Security & Audit",
     rowId: "id",
     columns: auditColumns,
@@ -113,6 +116,7 @@ export const securityConfigs: ResourceListConfig[] = [
     path: SEC_EVENTS_PATH,
     title: "Security Alerts",
     description: "Security events and anomaly detection",
+    readPermission: "security.read",
     sectionLabel: "Security & Audit",
     rowId: "id",
     columns: secColumns,
@@ -144,6 +148,7 @@ export const securityConfigs: ResourceListConfig[] = [
     path: SESSIONS_PATH,
     title: "Session Management Policies",
     description: "Active sessions and session policies",
+    readPermission: "security.read",
     sectionLabel: "Security & Audit",
     rowId: "id",
     columns: sessionColumns,
@@ -162,6 +167,7 @@ export const securityConfigs: ResourceListConfig[] = [
     path: LOGIN_PATH,
     title: "Login History",
     description: "User sign-ins across the organization",
+    readPermission: "security.read",
     sectionLabel: "Security & Audit",
     rowId: "id",
     columns: sessionColumns,
@@ -178,6 +184,7 @@ export const securityConfigs: ResourceListConfig[] = [
     actions: [
       {
         label: "Revoke Session",
+        permission: "security.sessions.revoke",
         variant: "danger",
         useAction: asMutationHook(useRevokeSecuritySessionMutation),
         buildArg: (row: any) => row.id,
@@ -191,6 +198,7 @@ export const securityConfigs: ResourceListConfig[] = [
     path: ACTIVITY_PATH,
     title: "User Activity Logs",
     description: "Audit trail of user actions",
+    readPermission: "audit.read",
     sectionLabel: "Security & Audit",
     rowId: "id",
     columns: auditColumns,
@@ -221,6 +229,7 @@ export const securityConfigs: ResourceListConfig[] = [
     path: FAILED_LOGIN_PATH,
     title: "Failed Login Attempts",
     description: "Denied and failed sign-in attempts",
+    readPermission: "security.read",
     sectionLabel: "Security & Audit",
     rowId: "id",
     columns: secColumns,
@@ -258,6 +267,7 @@ export const securityConfigs: ResourceListConfig[] = [
     path: ACCESS_PATH,
     title: "User Access Policies",
     description: "Record-level and field-level access rules",
+    readPermission: "access_policies.read",
     sectionLabel: "Roles & Access Control",
     rowId: "id",
     columns: accessColumns,
@@ -268,19 +278,28 @@ export const securityConfigs: ResourceListConfig[] = [
       extractRows: (p: any) => p?.data ?? [],
       extractTotal: (p: any) => p?.meta?.total,
     },
-    searchable: (row: any) => `${row.name} ${row.resourceType}`,
+    searchable: (row: any) => `${row.name} ${row.policyType || ""}`,
     pageSize: 20,
     detailPath: (row: any) => `${ACCESS_PATH}/${row.id}`,
     create: {
       title: "Create Access Policy",
       description: "Create a new access policy.",
+      permission: "access_policies.manage",
       fields: [
         { key: "name", label: "Policy name", type: "text", required: true },
-        { key: "resourceType", label: "Resource type", type: "text", required: true },
-        { key: "condition", label: "Condition", type: "textarea" },
+        { key: "policyType", label: "Policy type", type: "text" },
+        { key: "rules", label: "Rules (JSON object)", type: "textarea" },
+        { key: "priority", label: "Priority", type: "number" },
+        { key: "isEnabled", label: "Enabled", type: "boolean" },
       ],
       useCreate: asMutationHook(useCreateAccessPolicyMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, resourceType: values.resourceType, condition: values.condition }),
+      buildBody: (values: Record<string, unknown>) => ({
+        name: values.name,
+        policyType: values.policyType,
+        rules: safeJsonParse<Record<string, unknown>>(values.rules, {}),
+        priority: values.priority === "" ? undefined : Number(values.priority),
+        isEnabled: values.isEnabled === true,
+      }),
       successMessage: "Access policy created",
     },
   },
@@ -288,6 +307,7 @@ export const securityConfigs: ResourceListConfig[] = [
     path: DELEGATION_PATH,
     title: "Delegated Administration",
     description: "Temporary and delegated access grants",
+    readPermission: "delegations.manage",
     sectionLabel: "Roles & Access Control",
     rowId: "id",
     columns: delegationColumns,
@@ -304,6 +324,7 @@ export const securityConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Delegation",
       description: "Create a new delegation.",
+      permission: "delegations.manage",
       fields: [
         { key: "delegatorId", label: "Delegator ID", type: "text", required: true },
         { key: "delegateeId", label: "Delegatee ID", type: "text", required: true },
@@ -319,6 +340,7 @@ export const securityConfigs: ResourceListConfig[] = [
     path: REVIEW_PATH,
     title: "Access Review Campaigns",
     description: "Periodic access certification campaigns",
+    readPermission: "access_reviews.read",
     sectionLabel: "Roles & Access Control",
     rowId: "id",
     columns: reviewColumns,
@@ -336,8 +358,8 @@ export const securityConfigs: ResourceListConfig[] = [
         label: "Status",
         type: "select",
         options: [
-          { label: "Planned", value: "PLANNED" },
-          { label: "In Progress", value: "IN_PROGRESS" },
+          { label: "Draft", value: "DRAFT" },
+          { label: "Active", value: "ACTIVE" },
           { label: "Completed", value: "COMPLETED" },
           { label: "Cancelled", value: "CANCELLED" },
         ],
@@ -348,22 +370,60 @@ export const securityConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Access Review",
       description: "Create a new access review campaign.",
+      permission: "access_reviews.manage",
       fields: [
         { key: "name", label: "Campaign name", type: "text", required: true },
         { key: "scope", label: "Scope", type: "text", required: true },
-        { key: "reviewerId", label: "Reviewer ID", type: "text", required: true },
-        { key: "startDate", label: "Start date", type: "text", required: true },
-        { key: "endDate", label: "End date", type: "text", required: true },
+        { key: "description", label: "Description", type: "textarea" },
+        { key: "dueAt", label: "Due date", type: "date" },
       ],
       useCreate: asMutationHook(useCreateAccessReviewMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, scope: values.scope, reviewerId: values.reviewerId, startDate: values.startDate, endDate: values.endDate }),
+      buildBody: (values: Record<string, unknown>) => ({
+        name: values.name,
+        scope: values.scope,
+        description: values.description || undefined,
+        dueAt: values.dueAt
+          ? `${String(values.dueAt)}T00:00:00.000Z`
+          : undefined,
+      }),
       successMessage: "Access review created",
     },
+    actions: [
+      {
+        label: "Start Review",
+        permission: "access_reviews.manage",
+        useAction: asMutationHook(useStartAccessReviewMutation),
+        buildArg: (row: any) => ({ id: String(row.id) }),
+        confirm: "Start this access review campaign?",
+        successMessage: "Access review started",
+        show: (row: any) => row.status === "DRAFT",
+      },
+      {
+        label: "Complete Review",
+        permission: "access_reviews.manage",
+        useAction: asMutationHook(useCompleteAccessReviewMutation),
+        buildArg: (row: any) => ({ id: String(row.id) }),
+        confirm: "Complete this access review campaign?",
+        successMessage: "Access review completed",
+        show: (row: any) => row.status === "ACTIVE",
+      },
+      {
+        label: "Cancel Review",
+        permission: "access_reviews.manage",
+        variant: "danger",
+        useAction: asMutationHook(useCancelAccessReviewMutation),
+        buildArg: (row: any) => ({ id: String(row.id) }),
+        confirm: "Cancel this access review campaign?",
+        successMessage: "Access review cancelled",
+        show: (row: any) => row.status === "DRAFT" || row.status === "ACTIVE",
+      },
+    ],
   },
   {
     path: OVERVIEW_PATH,
     title: "Security Overview",
     description: "Sessions, MFA adoption and security events by severity",
+    readPermission: "security.read",
     sectionLabel: "Security & Audit",
     rowId: "metric",
     columns: [

@@ -194,6 +194,18 @@ export function StaffAccountsScreen() {
       sortable: true,
     },
     {
+      key: "id",
+      header: "Staff ID",
+      render: (row: Staff) => (
+        <span
+          className="block max-w-32 truncate font-mono text-xs text-slate-600"
+          title={row.id}
+        >
+          {row.id}
+        </span>
+      ),
+    },
+    {
       key: "roles",
       header: "Roles",
       render: (row: Staff) => (

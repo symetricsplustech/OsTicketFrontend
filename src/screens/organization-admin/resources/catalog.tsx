@@ -1,11 +1,13 @@
-import type { ResourceListConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig } from "@components/common/resource/types";
+import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useListCatalogCategoryQuery,
   useListCatalogItemQuery,
   useCreateCatalogCategoryMutation,
   useCreateCatalogItemMutation,
-} from "@services/tenantadmin";
+  usePublishCatalogItemMutation,
+  useRetireCatalogItemMutation,
+} from "@services/organizationadmin";
 import { statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
@@ -32,6 +34,7 @@ export const catalogConfigs: ResourceListConfig[] = [
     path: CAT_PATH,
     title: "Catalog Categories",
     description: "Service catalog categorization",
+    readPermission: "catalog.read",
     sectionLabel: "Service Catalog & Knowledge",
     rowId: "id",
     columns: catColumns,
@@ -48,10 +51,16 @@ export const catalogConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Category",
       description: "Create a new catalog category.",
+      permission: "catalog.manage",
       fields: [
         { key: "name", label: "Category name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
-        { key: "parentId", label: "Parent category ID", type: "text" },
+        {
+          key: "parentId",
+          label: "Parent category",
+          type: "select",
+          optionsSource: "catalog-categories",
+        },
       ],
       useCreate: asMutationHook(useCreateCatalogCategoryMutation),
       buildBody: (values: Record<string, unknown>) => ({ name: values.name, description: values.description, parentId: values.parentId }),
@@ -62,6 +71,7 @@ export const catalogConfigs: ResourceListConfig[] = [
     path: ITEMS_PATH,
     title: "Catalog Items",
     description: "Published service offerings",
+    readPermission: "catalog.read",
     sectionLabel: "Service Catalog & Knowledge",
     rowId: "id",
     columns: itemColumns,
@@ -87,17 +97,49 @@ export const catalogConfigs: ResourceListConfig[] = [
     ],
     pageSize: 20,
     detailPath: (row: any) => `${ITEMS_PATH}/${row.id}`,
+    actions: [
+      {
+        label: "Publish",
+        permission: "catalog.publish",
+        useAction: asMutationHook(usePublishCatalogItemMutation),
+        buildArg: (row: any) => ({ id: row.id, body: {} }),
+        show: (row: any) => row.status === "DRAFT",
+        successMessage: "Catalog item published",
+      },
+      {
+        label: "Retire",
+        permission: "catalog.publish",
+        useAction: asMutationHook(useRetireCatalogItemMutation),
+        buildArg: (row: any) => ({ id: row.id, body: {} }),
+        variant: "danger",
+        show: (row: any) => row.status === "PUBLISHED",
+        confirm: (row: any) => `Retire catalog item "${row.name}"?`,
+        successMessage: "Catalog item retired",
+      },
+    ],
     create: {
       title: "Create Catalog Item",
       description: "Create a new service catalog item.",
+      permission: "catalog.manage",
       fields: [
         { key: "name", label: "Item name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
-        { key: "categoryId", label: "Category ID", type: "text", required: true },
-        { key: "fulfillmentGroupId", label: "Fulfillment group ID", type: "text" },
+        {
+          key: "categoryId",
+          label: "Category",
+          type: "select",
+          optionsSource: "catalog-categories",
+          required: true,
+        },
+        {
+          key: "fulfillmentTeamId",
+          label: "Fulfillment team",
+          type: "select",
+          optionsSource: "teams",
+        },
       ],
       useCreate: asMutationHook(useCreateCatalogItemMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, description: values.description, categoryId: values.categoryId, fulfillmentGroupId: values.fulfillmentGroupId }),
+      buildBody: (values: Record<string, unknown>) => ({ name: values.name, description: values.description, categoryId: values.categoryId, fulfillmentTeamId: values.fulfillmentTeamId }),
       successMessage: "Catalog item created",
     },
   },

@@ -93,7 +93,10 @@ export const staffApi = saasadminApi.injectEndpoints({
     }),
     setStaffRoles: build.mutation<
       ApiSuccess<ApiRecord>,
-      { staffId: string; body: { roleIds: string[] } & ApiRecord }
+      {
+        staffId: string;
+        body: { roleIds: string[]; expiresAt?: string; reason?: string } & ApiRecord;
+      }
     >({
       query: ({ staffId, body }) => ({
         url: `/admin/staff/${encodeURIComponent(staffId)}/roles`,
@@ -101,6 +104,7 @@ export const staffApi = saasadminApi.injectEndpoints({
         body,
       }),
       invalidatesTags: (_r, _e, { staffId }) => [
+        "Staff",
         { type: "Staff", id: staffId },
       ],
     }),

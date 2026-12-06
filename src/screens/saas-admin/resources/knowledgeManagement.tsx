@@ -17,7 +17,7 @@ import {
   useCreateKnowledgeTemplateMutation,
 } from "@services/saasadmin";
 
-const SECTION = "Knowledge Management";
+const SECTION = "Platform Knowledge Management";
 
 export const KNOWLEDGE_MANAGEMENT_LISTS: ResourceListConfig[] = [
   {
@@ -42,8 +42,27 @@ export const KNOWLEDGE_MANAGEMENT_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "name", label: "Name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
+        {
+          key: "settings",
+          label: "Policy Settings (JSON)",
+          type: "json",
+          jsonShape: "object",
+          allowEmptyJson: true,
+          required: true,
+          placeholder: '{"requireReview":true,"allowComments":true}',
+        },
+        {
+          key: "isEnabled",
+          label: "Enabled",
+          type: "boolean",
+          defaultValue: true,
+        },
       ],
       useCreate: asMutationHook(useCreateKnowledgePolicyMutation),
+      buildBody: (values) => ({
+        ...values,
+        settings: JSON.parse(String(values.settings)),
+      }),
     },
     stats: [
       {
@@ -85,7 +104,18 @@ export const KNOWLEDGE_MANAGEMENT_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "name", label: "Name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
-        { key: "sortOrder", label: "Sort Order", type: "number" },
+        {
+          key: "parentId",
+          label: "Parent Category",
+          type: "select",
+          optionsSource: "knowledge-categories",
+        },
+        {
+          key: "sortOrder",
+          label: "Sort Order",
+          type: "number",
+          defaultValue: 0,
+        },
       ],
       useCreate: asMutationHook(useCreateKnowledgeCategoryMutation),
     },
@@ -122,14 +152,41 @@ export const KNOWLEDGE_MANAGEMENT_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "name", label: "Name", type: "text", required: true },
         {
+          key: "categoryId",
+          label: "Category (optional)",
+          type: "select",
+          optionsSource: "knowledge-categories",
+        },
+        {
           key: "intervalDays",
           label: "Review Interval (days)",
           type: "number",
+          required: true,
+          placeholder: "90",
         },
         {
           key: "notifyBeforeDays",
           label: "Notify Before (days)",
           type: "number",
+          defaultValue: 7,
+          help: "Must be smaller than the review interval.",
+        },
+        {
+          key: "action",
+          label: "Action",
+          type: "select",
+          options: [
+            { value: "REVIEW", label: "Review" },
+            { value: "EXPIRE", label: "Expire" },
+            { value: "NOTIFY", label: "Notify" },
+          ],
+          defaultValue: "REVIEW",
+        },
+        {
+          key: "isEnabled",
+          label: "Enabled",
+          type: "boolean",
+          defaultValue: true,
         },
       ],
       useCreate: asMutationHook(useCreateKnowledgeReviewRuleMutation),
@@ -175,8 +232,49 @@ export const KNOWLEDGE_MANAGEMENT_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "key", label: "Key", type: "text", required: true },
         { key: "name", label: "Name", type: "text", required: true },
+        { key: "description", label: "Description", type: "textarea" },
+        {
+          key: "categoryId",
+          label: "Category (optional)",
+          type: "select",
+          optionsSource: "knowledge-categories",
+        },
+        {
+          key: "body",
+          label: "Article Body",
+          type: "textarea",
+          required: true,
+          placeholder: "Write the initial article template content…",
+        },
+        {
+          key: "fields",
+          label: "Article Fields (JSON)",
+          type: "json",
+          jsonShape: "any",
+          allowEmptyJson: true,
+          placeholder:
+            '[{"key":"audience","label":"Audience","type":"text"}]',
+          help: "Optional array or object describing structured article fields.",
+        },
+        {
+          key: "status",
+          label: "Status",
+          type: "select",
+          options: [
+            { value: "DRAFT", label: "Draft" },
+            { value: "ENABLED", label: "Enabled" },
+            { value: "DISABLED", label: "Disabled" },
+          ],
+          defaultValue: "DRAFT",
+        },
       ],
       useCreate: asMutationHook(useCreateKnowledgeTemplateMutation),
+      buildBody: (values) => ({
+        ...values,
+        ...(typeof values.fields === "string" && values.fields.trim()
+          ? { fields: JSON.parse(values.fields) }
+          : {}),
+      }),
     },
     stats: [
       {

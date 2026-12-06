@@ -9,7 +9,7 @@ import {
   type Customer,
   type CustomerContact,
   type CustomerSite,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import {
   ErrorState,
   Field,

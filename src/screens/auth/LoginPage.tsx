@@ -3,11 +3,18 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, ArrowRight } from "lucide-react";
 import { AuthLayout } from "./AuthLayout.tsx";
 import { Button, Field, Input } from "@components/common/ui";
-import { useAppDispatch, useAppSelector } from "@store/hooks";
-import { runLogin, apiErrorMessage, selectAuth } from "@services/auth";
+import { PasswordInput } from "@components/common/PasswordInput";
+import { useAppDispatch } from "@store/hooks";
+import { runLogin, apiErrorMessage } from "@services/auth";
 import { postAuthDestination } from "@app/auth/postAuthDestination";
 import { canAccessSaasAdmin } from "@/navigation/saasAdminNavigation";
 import { canAccessOrganizationAdmin } from "@/navigation/organizationAdminNavigation";
+import { requiredPermissionsForPath } from "@/navigation/routeAccess";
+import {
+  ORGANIZATION_SETUP_WIZARD_PATH,
+  shouldStartOrganizationSetup,
+} from "@/navigation/organizationSetupState";
+import { canAny } from "@services/authorization/permissions";
 import { setMfaChallenge } from "./mfaChallenge.ts";
 
 interface RedirectState {
@@ -25,11 +32,20 @@ const NON_RETURN_PATHS = new Set(["/", "/login", "/mfa", "/register"]);
 export function canOpenPath(
   pathname: string,
   permissions: readonly string[],
+  activeOrganizationId?: string | null,
 ): boolean {
-  if (pathname.startsWith("/saas-admin"))
+  if (!pathname.startsWith("/") || pathname.startsWith("//")) return false;
+  const path = pathname.split(/[?#]/, 1)[0] ?? pathname;
+  if (path.startsWith("/saas-admin"))
     return canAccessSaasAdmin(permissions);
-  if (pathname.startsWith("/organization"))
+  if (path.startsWith("/organization"))
     return canAccessOrganizationAdmin(permissions);
+  if (path.startsWith("/instances/")) {
+    const organizationId = /^\/instances\/([^/]+)(?:\/|$)/.exec(path)?.[1];
+    if (!activeOrganizationId || organizationId !== activeOrganizationId) return false;
+    const required = requiredPermissionsForPath(path);
+    return required !== null && canAny([...permissions], required);
+  }
   return true;
 }
 
@@ -38,16 +54,23 @@ export function postLoginPath(
   permissions: readonly string[],
   instanceId?: string | null,
 ): string {
+  if (shouldStartOrganizationSetup(permissions, instanceId)) {
+    return ORGANIZATION_SETUP_WIZARD_PATH;
+  }
   const redirect = state as RedirectState | null;
   const from = redirect?.from?.pathname;
-  if (from && !NON_RETURN_PATHS.has(from) && canOpenPath(from, permissions)) {
+  if (
+    from &&
+    !NON_RETURN_PATHS.has(from) &&
+    canOpenPath(from, permissions, instanceId)
+  ) {
     return `${from}${redirect?.from?.search ?? ""}`;
   }
   const returnTo = redirect?.returnTo;
   if (
     returnTo &&
     !NON_RETURN_PATHS.has(returnTo) &&
-    canOpenPath(returnTo, permissions)
+    canOpenPath(returnTo, permissions, instanceId)
   ) {
     return returnTo;
   }
@@ -58,7 +81,6 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useAppDispatch();
-  const auth = useAppSelector(selectAuth);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +114,7 @@ export function LoginPage() {
         postLoginPath(
           location.state,
           response.permissions,
-          auth.selectedInstance?._id,
+          response.activeOrganizationId,
         ),
         { replace: true },
       );
@@ -129,6 +151,15 @@ export function LoginPage() {
             <span>{error}</span>
           </div>
         ) : null}
+        {error?.toLowerCase().includes("verify your email") ? (
+          <Link
+            to="/verify-email"
+            state={{ email }}
+            className="block text-sm font-medium text-brand-600 hover:underline"
+          >
+            Resend verification email
+          </Link>
+        ) : null}
 
         <Field label="Work email" htmlFor="email">
           <Input
@@ -158,9 +189,8 @@ export function LoginPage() {
               Forgot password?
             </Link>
           </div>
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete="current-password"
@@ -173,42 +203,6 @@ export function LoginPage() {
           {submitting ? "Signing in" : "Sign in"}
           {submitting ? null : <ArrowRight className="ml-2 h-4 w-4" />}
         </Button>
-
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-500">
-          <p className="mb-1 font-semibold uppercase tracking-wide text-slate-600">
-            Seeded accounts
-          </p>
-          <p>
-            <span className="font-medium text-slate-700">
-              Platform Owner
-            </span>{" "}
-            — platform.owner@example.com / Platform#2026Aa!
-          </p>
-          <p>
-            <span className="font-medium text-slate-700">Organization Admin</span>{" "}
-            — admin@acmetech.io / OrgAdmin@123
-          </p>
-          <p>
-            <span className="font-medium text-slate-700">Operations Employee</span>{" "}
-            — ops.employee@acmetech.io / ops.employee@123
-          </p>
-          <p>
-            <span className="font-medium text-slate-700">Team Lead</span>{" "}
-            — team.lead@acmetech.io / team.lead@123
-          </p>
-          <p>
-            <span className="font-medium text-slate-700">Remote Engineer</span>{" "}
-            — remote.engineer@acmetech.io / remote.engineer@123
-          </p>
-          <p>
-            <span className="font-medium text-slate-700">Field Engineer</span>{" "}
-            — field.engineer@acmetech.io / field.engineer@123
-          </p>
-          <p>
-            <span className="font-medium text-slate-700">Customer Contact</span>{" "}
-            — ravi.sharma@northwind-dc.example / Customer@123
-          </p>
-        </div>
       </form>
     </AuthLayout>
   );

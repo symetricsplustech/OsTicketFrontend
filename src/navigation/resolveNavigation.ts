@@ -7,7 +7,7 @@ import {
 import type { ScreenRoute } from "./screenRegistry.ts";
 
 export interface ResolvedNavigationItem extends NavigationItem {
-  /** Path with `:instanceId` already replaced by the active tenant. */
+  /** Path with `:instanceId` already replaced by the active organization. */
   href: string;
 }
 

@@ -1,5 +1,6 @@
-import type { ResourceListConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig } from "@components/common/resource/types";
+ import { asQueryHook, asMutationHook } from "@components/common/resource/types";
+import { safeJsonParse } from "@/utils/format";
 import {
   useListWorkflowQuery,
   useListWorkflowRunQuery,
@@ -10,7 +11,7 @@ import {
   useCreateWorkflowMutation,
   useCreateWorkflowRunMutation,
   useCreateAutomationRuleMutation,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import { statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
@@ -36,7 +37,7 @@ const wfrColumns: Column<any>[] = [
 
 const autoColumns: Column<any>[] = [
   { key: "name", header: "Rule", render: (row: any) => row.name },
-  { key: "trigger", header: "Trigger", render: (row: any) => row.triggerType || "-" },
+  { key: "trigger", header: "Trigger", render: (row: any) => row.trigger || "-" },
   { key: "target", header: "Target", render: (row: any) => row.targetType || "-" },
   statusColumn<any>("status"),
 ];
@@ -53,6 +54,7 @@ export const workflowsConfigs: ResourceListConfig[] = [
     path: WF_PATH,
     title: "Workflow Definitions",
     description: "Workflow designer and version control",
+    readPermission: "workflows.read",
     sectionLabel: "Workflow & Automation",
     rowId: "id",
     columns: wfColumns,
@@ -82,13 +84,24 @@ export const workflowsConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Workflow",
       description: "Create a new workflow definition.",
+      permission: "workflows.manage",
       fields: [
         { key: "name", label: "Workflow name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
         { key: "definition", label: "Definition (JSON)", type: "textarea" },
       ],
       useCreate: asMutationHook(useCreateWorkflowMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, description: values.description, definition: values.definition ? JSON.parse(values.definition as string) : {} }),
+      buildBody: (values: Record<string, unknown>) => {
+        let definition: Record<string, unknown> = {};
+        if (values.definition) {
+          try {
+            definition = JSON.parse(values.definition as string);
+          } catch {
+            definition = {};
+          }
+        }
+        return { name: values.name, description: values.description, definition };
+      },
       successMessage: "Workflow created",
     },
   },
@@ -96,6 +109,7 @@ export const workflowsConfigs: ResourceListConfig[] = [
     path: WFR_PATH,
     title: "Workflow Execution History",
     description: "Workflow run history and debugging",
+    readPermission: "workflows.read",
     sectionLabel: "Workflow & Automation",
     rowId: "id",
     columns: wfrColumns,
@@ -125,12 +139,20 @@ export const workflowsConfigs: ResourceListConfig[] = [
     create: {
       title: "Start Workflow Run",
       description: "Execute a workflow with custom input.",
+      permission: "workflows.manage",
       fields: [
-        { key: "workflowId", label: "Workflow ID", type: "text", required: true },
-        { key: "input", label: "Input (JSON)", type: "textarea" },
+        { key: "resourceType", label: "Resource type", type: "text", required: true },
+        { key: "resourceId", label: "Resource ID", type: "text" },
+        { key: "workflowId", label: "Workflow ID", type: "text" },
+        { key: "context", label: "Context (JSON object)", type: "textarea" },
       ],
       useCreate: asMutationHook(useCreateWorkflowRunMutation),
-      buildBody: (values: Record<string, unknown>) => ({ workflowId: values.workflowId, input: values.input ? JSON.parse(values.input as string) : {} }),
+      buildBody: (values: Record<string, unknown>) => ({
+        resourceType: values.resourceType,
+        resourceId: values.resourceId,
+        workflowId: values.workflowId,
+        context: safeJsonParse<Record<string, unknown>>(values.context, {}),
+      }),
       successMessage: "Workflow run started",
     },
   },
@@ -138,6 +160,7 @@ export const workflowsConfigs: ResourceListConfig[] = [
     path: AUTO_PATH,
     title: "Automation Rules",
     description: "Business rules and trigger configurations",
+    readPermission: "automation.read",
     sectionLabel: "Workflow & Automation",
     rowId: "id",
     columns: autoColumns,
@@ -148,7 +171,7 @@ export const workflowsConfigs: ResourceListConfig[] = [
       extractRows: (p: any) => p?.data ?? [],
       extractTotal: (p: any) => p?.meta?.total,
     },
-    searchable: (row: any) => `${row.name} ${row.triggerType || ""}`,
+    searchable: (row: any) => `${row.name} ${row.trigger || ""}`,
     filters: [
       {
         key: "status",
@@ -166,14 +189,26 @@ export const workflowsConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Automation Rule",
       description: "Create a new business rule.",
+      permission: "automation.manage",
       fields: [
         { key: "name", label: "Rule name", type: "text", required: true },
-        { key: "triggerType", label: "Trigger type", type: "text", required: true },
-        { key: "condition", label: "Condition", type: "textarea" },
-        { key: "actions", label: "Actions (JSON)", type: "textarea" },
+        { key: "moduleKey", label: "Module key", type: "text" },
+        { key: "trigger", label: "Trigger (event / schedule / manual)", type: "text" },
+        { key: "eventKey", label: "Event key", type: "text" },
+        { key: "conditions", label: "Conditions (JSON object)", type: "textarea" },
+        { key: "actions", label: "Actions (JSON array)", type: "textarea" },
+        { key: "isEnabled", label: "Enabled", type: "boolean" },
       ],
       useCreate: asMutationHook(useCreateAutomationRuleMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, triggerType: values.triggerType, condition: values.condition, actions: values.actions ? JSON.parse(values.actions as string) : [] }),
+      buildBody: (values: Record<string, unknown>) => ({
+        name: values.name,
+        moduleKey: values.moduleKey,
+        trigger: values.trigger,
+        eventKey: values.eventKey,
+        conditions: safeJsonParse<Record<string, unknown>>(values.conditions, {}),
+        actions: safeJsonParse<Record<string, unknown>[]>(values.actions, []),
+        isEnabled: values.isEnabled === true,
+      }),
       successMessage: "Automation rule created",
     },
   },
@@ -181,6 +216,7 @@ export const workflowsConfigs: ResourceListConfig[] = [
     path: AUTORUN_PATH,
     title: "Automation Runs",
     description: "Automation rule execution history",
+    readPermission: "automation.read",
     sectionLabel: "Workflow & Automation",
     rowId: "id",
     columns: autorunColumns,
@@ -199,6 +235,7 @@ export const workflowsConfigs: ResourceListConfig[] = [
     path: "/organization/workflow-automation/approval-workflows",
     title: "Approval Workflows",
     description: "Policies requiring approvals for changes and access",
+    readPermission: "approvals.read",
     sectionLabel: "Workflow & Automation",
     rowId: "id",
     columns: [
@@ -223,6 +260,7 @@ export const workflowsConfigs: ResourceListConfig[] = [
     path: "/organization/knowledge-management/review-and-approval-queue",
     title: "Review and Approval Queue",
     description: "Pending and decided approval requests across the organization",
+    readPermission: "approvals.read",
     sectionLabel: "Knowledge Management",
     rowId: "id",
     columns: [

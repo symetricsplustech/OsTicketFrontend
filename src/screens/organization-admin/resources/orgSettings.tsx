@@ -1,5 +1,5 @@
-import type { ResourceListConfig, ConfigPanelConfig, ResourceQueryResult } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig, ConfigPanelConfig, ResourceQueryResult } from "@components/common/resource/types";
+import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useGetOrganizationQuery,
   useUpdateOrganizationMutation,
@@ -9,24 +9,8 @@ import {
   useUpdateOrganizationLocalizationMutation,
   useGetOrganizationBusinessHoursQuery,
   useUpdateOrganizationBusinessHoursMutation,
-  useGetOrganizationStructureQuery,
-  useUpdateOrganizationStructureMutation,
-} from "@services/tenantadmin";
-import {
-  useListSettingsQuery,
-  useGetSettingQuery,
-  usePutSettingMutation,
-  useListCustomFieldQuery,
-  useGetCustomFieldQuery,
-  useCreateCustomFieldMutation,
-  useUpdateCustomFieldMutation,
-  useDeleteCustomFieldMutation,
-  useGetPortalConfigQuery,
-  useUpdatePortalConfigMutation,
-  useListPortalFormsQuery,
-  usePutPortalFormMutation,
-  useDeletePortalFormMutation,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
+import { useListSettingsQuery, usePutSettingMutation } from "@services/organizationadmin";
 import { statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
@@ -37,15 +21,6 @@ const LOCALE_PATH = "/organization/organization-settings/locale-and-language";
 const TIMEZONE_PATH = "/organization/organization-settings/timezone-and-date-format";
 const WORKING_HOURS_PATH = "/organization/organization-settings/working-days-and-hours";
 const HOLIDAYS_PATH = "/organization/organization-settings/holiday-calendars";
-const DEFAULT_GROUP_PATH = "/organization/organization-settings/default-assignment-group";
-const DEFAULT_PRIORITY_PATH = "/organization/organization-settings/default-ticket-priorities";
-const DEFAULT_CATEGORY_PATH = "/organization/organization-settings/default-ticket-categories";
-const NUMBERING_PATH = "/organization/organization-settings/default-ticket-numbering-preferences";
-const INVITATION_PATH = "/organization/organization-settings/user-invitation-settings";
-const EMPLOYEE_CENTER_PATH = "/organization/organization-settings/employee-center-settings";
-const PORTAL_CONFIG_PATH = "/organization/organization-settings/organization-portal-configuration";
-const CUSTOM_FIELDS_PATH = "/organization/organization-settings/custom-fields";
-const FORM_CONFIG_PATH = "/organization/organization-settings/form-configuration";
 const UPLOAD_PATH = "/organization/organization-settings/allowed-file-types-and-upload-limits";
 const RETENTION_PATH = "/organization/organization-settings/data-retention-settings";
 const FEATURES_PATH = "/organization/organization-settings/feature-availability";
@@ -60,32 +35,12 @@ const brandingColumns: Column<any>[] = [
   { key: "value", header: "Value", render: (row: any) => row.value },
 ];
 
-const settingsColumns: Column<any>[] = [
-  { key: "key", header: "Setting", render: (row: any) => row.key },
-  { key: "value", header: "Value", render: (row: any) => String(row.value).slice(0, 100) },
-  { key: "category", header: "Category", render: (row: any) => row.category },
-];
-
-const fieldsColumns: Column<any>[] = [
-  { key: "label", header: "Field Label", render: (row: any) => row.label },
-  { key: "key", header: "Key", render: (row: any) => row.key },
-  { key: "type", header: "Type", render: (row: any) => row.fieldType },
-  { key: "entity", header: "Entity", render: (row: any) => row.entityType },
-  statusColumn<any>("status"),
-];
-
-const portalColumns: Column<any>[] = [
-  { key: "name", header: "Form", render: (row: any) => row.name },
-  { key: "entity", header: "Entity", render: (row: any) => row.entityType },
-  { key: "isDefault", header: "Default", render: (row: any) => row.isDefault ? "Yes" : "No" },
-  statusColumn<any>("status"),
-];
-
 export const orgSettingsConfigs: ResourceListConfig[] = [
   {
     path: PROFILE_PATH,
     title: "Organization Profile",
     description: "Basic organization information",
+    readPermission: "organization.read",
     sectionLabel: "Organization Settings",
     rowId: "field",
     columns: profileColumns,
@@ -100,10 +55,11 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
           { field: "Name", value: data.name },
           { field: "Industry", value: data.industry || "-" },
           { field: "Website", value: data.website || "-" },
-          { field: "Description", value: data.description || "-" },
+          { field: "Notes", value: data.notes || "-" },
           { field: "Primary Contact", value: data.primaryContactName || "-" },
           { field: "Contact Email", value: data.primaryContactEmail || "-" },
-          { field: "Phone", value: data.phone || "-" },
+          { field: "Timezone", value: data.timezone || "-" },
+          { field: "Locale", value: data.locale || "-" },
         ];
       },
     },
@@ -111,14 +67,16 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
     create: {
       title: "Update Profile",
       description: "Update organization profile",
+      permission: "organization.update",
       fields: [
-        { key: "name", label: "Organization Name", type: "text", required: true },
+        { key: "name", label: "Organization Name", type: "text" },
         { key: "industry", label: "Industry", type: "text" },
         { key: "website", label: "Website", type: "text" },
-        { key: "description", label: "Description", type: "textarea" },
+        { key: "notes", label: "Notes", type: "textarea" },
         { key: "primaryContactName", label: "Primary Contact Name", type: "text" },
         { key: "primaryContactEmail", label: "Contact Email", type: "text" },
-        { key: "phone", label: "Phone", type: "text" },
+        { key: "timezone", label: "Timezone", type: "text" },
+        { key: "locale", label: "Locale", type: "text" },
       ],
       useCreate: asMutationHook(useUpdateOrganizationMutation),
       buildBody: (values: Record<string, unknown>) => values,
@@ -129,6 +87,7 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
     path: BRANDING_PATH,
     title: "Branding and Logo",
     description: "Organization branding and logo",
+    readPermission: "organization.read",
     sectionLabel: "Organization Settings",
     rowId: "field",
     columns: brandingColumns,
@@ -144,6 +103,8 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
           { field: "Favicon", value: data.faviconUrl ? "Uploaded" : "Not set" },
           { field: "Primary Color", value: data.primaryColor || "#0066CC" },
           { field: "Secondary Color", value: data.secondaryColor || "#00AA55" },
+          { field: "Accent Color", value: data.accentColor || "Not set" },
+          { field: "Support URL", value: data.supportUrl || "Not set" },
         ];
       },
     },
@@ -151,11 +112,14 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
     create: {
       title: "Update Branding",
       description: "Update branding and logo",
+      permission: "organization.branding.manage",
       fields: [
-        { key: "logo", label: "Logo", type: "text", placeholder: "URL or base64" },
-        { key: "favicon", label: "Favicon", type: "text", placeholder: "URL or base64" },
+        { key: "logoUrl", label: "Logo URL", type: "text" },
+        { key: "faviconUrl", label: "Favicon URL", type: "text" },
         { key: "primaryColor", label: "Primary Color", type: "text" },
         { key: "secondaryColor", label: "Secondary Color", type: "text" },
+        { key: "accentColor", label: "Accent Color", type: "text" },
+        { key: "supportUrl", label: "Support URL", type: "text" },
       ],
       useCreate: asMutationHook(useUpdateOrganizationBrandingMutation),
       buildBody: (values: Record<string, unknown>) => values,
@@ -166,6 +130,7 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
     path: CONTACT_PATH,
     title: "Organization Contact Details",
     description: "Contact information for the organization",
+    readPermission: "organization.read",
     sectionLabel: "Organization Settings",
     rowId: "field",
     columns: profileColumns,
@@ -177,13 +142,8 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
         const data = payload?.data;
         if (!data) return [];
         return [
-          { field: "Address", value: data.address || "-" },
-          { field: "City", value: data.city || "-" },
-          { field: "State/Province", value: data.state || "-" },
-          { field: "Postal Code", value: data.postalCode || "-" },
-          { field: "Country", value: data.country || "-" },
-          { field: "Phone", value: data.phone || "-" },
-          { field: "Fax", value: data.fax || "-" },
+          { field: "Primary Contact", value: data.primaryContactName || "-" },
+          { field: "Contact Email", value: data.primaryContactEmail || "-" },
         ];
       },
     },
@@ -191,14 +151,10 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
     create: {
       title: "Update Contact Details",
       description: "Update contact information",
+      permission: "organization.update",
       fields: [
-        { key: "address", label: "Address", type: "text" },
-        { key: "city", label: "City", type: "text" },
-        { key: "state", label: "State/Province", type: "text" },
-        { key: "postalCode", label: "Postal Code", type: "text" },
-        { key: "country", label: "Country", type: "text" },
-        { key: "phone", label: "Phone", type: "text" },
-        { key: "fax", label: "Fax", type: "text" },
+        { key: "primaryContactName", label: "Primary Contact Name", type: "text" },
+        { key: "primaryContactEmail", label: "Contact Email", type: "text" },
       ],
       useCreate: asMutationHook(useUpdateOrganizationMutation),
       buildBody: (values: Record<string, unknown>) => values,
@@ -209,6 +165,7 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
     path: LOCALE_PATH,
     title: "Locale and Language",
     description: "Default locale and language settings",
+    readPermission: "organization.read",
     sectionLabel: "Organization Settings",
     rowId: "field",
     columns: profileColumns,
@@ -220,8 +177,8 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
         const data = payload?.data;
         if (!data) return [];
         return [
-          { field: "Default Language", value: data.defaultLanguage || "en" },
-          { field: "Supported Languages", value: data.supportedLanguages?.join(", ") || "en" },
+          { field: "Default Locale", value: data.defaultLocale || "en" },
+          { field: "Supported Locales", value: data.supportedLocales?.join(", ") || "en" },
           { field: "Date Format", value: data.dateFormat || "MM/DD/YYYY" },
           { field: "Time Format", value: data.timeFormat || "12h" },
           { field: "Number Format", value: data.numberFormat || "1,234.56" },
@@ -232,14 +189,10 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
     create: {
       title: "Update Localization",
       description: "Update locale and language settings",
+      permission: "organization.localization.manage",
       fields: [
-        { key: "defaultLanguage", label: "Default Language", type: "select", options: [
-          { label: "English", value: "en" },
-          { label: "Spanish", value: "es" },
-          { label: "French", value: "fr" },
-          { label: "German", value: "de" },
-        ]},
-        { key: "supportedLanguages", label: "Supported Languages", type: "text", placeholder: "Comma-separated" },
+        { key: "defaultLocale", label: "Default Locale", type: "text", placeholder: "e.g. en-US" },
+        { key: "supportedLocales", label: "Supported Locales", type: "text", placeholder: "Comma-separated" },
         { key: "dateFormat", label: "Date Format", type: "text" },
         { key: "timeFormat", label: "Time Format", type: "select", options: [
           { label: "12-hour", value: "12h" },
@@ -248,10 +201,19 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
         { key: "numberFormat", label: "Number Format", type: "text" },
       ],
       useCreate: asMutationHook(useUpdateOrganizationLocalizationMutation),
-      buildBody: (values: Record<string, unknown>) => ({
-        ...values,
-        supportedLanguages: String(values.supportedLanguages).split(",").map(s => s.trim()),
-      }),
+      buildBody: (values: Record<string, unknown>) => {
+        const supportedLocales = String(values.supportedLocales ?? "")
+          .split(",")
+          .map((locale) => locale.trim())
+          .filter(Boolean);
+        return {
+          defaultLocale: values.defaultLocale,
+          supportedLocales: supportedLocales.length ? supportedLocales : undefined,
+          dateFormat: values.dateFormat,
+          timeFormat: values.timeFormat,
+          numberFormat: values.numberFormat,
+        };
+      },
       successMessage: "Localization updated",
     },
   },
@@ -259,6 +221,7 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
     path: TIMEZONE_PATH,
     title: "Timezone and Date Format",
     description: "Timezone and date/time format settings",
+    readPermission: "organization.read",
     sectionLabel: "Organization Settings",
     rowId: "field",
     columns: profileColumns,
@@ -270,7 +233,7 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
         const data = payload?.data;
         if (!data) return [];
         return [
-          { field: "Timezone", value: data.timezone || "UTC" },
+          { field: "Timezone", value: data.defaultTimezone || "UTC" },
           { field: "Date Format", value: data.dateFormat || "MM/DD/YYYY" },
           { field: "Time Format", value: data.timeFormat || "12h" },
         ];
@@ -280,18 +243,9 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
     create: {
       title: "Update Timezone Settings",
       description: "Update timezone and date format",
+      permission: "organization.localization.manage",
       fields: [
-        { key: "timezone", label: "Timezone", type: "select", options: [
-          { label: "UTC", value: "UTC" },
-          { label: "America/New_York", value: "America/New_York" },
-          { label: "America/Chicago", value: "America/Chicago" },
-          { label: "America/Denver", value: "America/Denver" },
-          { label: "America/Los_Angeles", value: "America/Los_Angeles" },
-          { label: "Europe/London", value: "Europe/London" },
-          { label: "Europe/Paris", value: "Europe/Paris" },
-          { label: "Asia/Tokyo", value: "Asia/Tokyo" },
-          { label: "Asia/Shanghai", value: "Asia/Shanghai" },
-        ]},
+        { key: "defaultTimezone", label: "Timezone", type: "text", placeholder: "e.g. America/New_York" },
         { key: "dateFormat", label: "Date Format", type: "text" },
         { key: "timeFormat", label: "Time Format", type: "select", options: [
           { label: "12-hour", value: "12h" },
@@ -307,6 +261,7 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
     path: WORKING_HOURS_PATH,
     title: "Working Days and Hours",
     description: "Business hours and working days",
+    readPermission: "organization.read",
     sectionLabel: "Organization Settings",
     rowId: "day",
     columns: [
@@ -319,17 +274,53 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
       kind: "api",
       useList: asQueryHook(useGetOrganizationBusinessHoursQuery),
       serverPagination: false,
-      extractRows: (payload: any) => payload?.data?.workingHours ?? [],
+      extractRows: (payload: any) => {
+        const schedule = payload?.data?.schedule;
+        if (!schedule || typeof schedule !== "object" || Array.isArray(schedule)) {
+          return [];
+        }
+        return Object.entries(schedule).map(([day, hours]) => {
+          const value =
+            hours && typeof hours === "object"
+              ? (hours as Record<string, unknown>)
+              : {};
+          return {
+            day,
+            start: value.start,
+            end: value.end,
+            isWorking: value.enabled === true,
+          };
+        });
+      },
     },
     pageSize: 20,
     create: {
       title: "Update Business Hours",
       description: "Update working days and hours",
+      permission: "organization.business_hours.manage",
       fields: [
-        { key: "workingHours", label: "Working Hours (JSON)", type: "textarea", required: true },
+        { key: "timezone", label: "Timezone", type: "text" },
+        {
+          key: "schedule",
+          label: "Schedule (JSON object)",
+          type: "textarea",
+          required: true,
+          placeholder: '{"monday":{"enabled":true,"start":"09:00","end":"17:00"}}',
+        },
       ],
       useCreate: asMutationHook(useUpdateOrganizationBusinessHoursMutation),
-      buildBody: (values: Record<string, unknown>) => JSON.parse(values.workingHours as string),
+      buildBody: (values: Record<string, unknown>) => {
+        let schedule: unknown;
+        try {
+          schedule = JSON.parse(String(values.schedule ?? ""));
+        } catch {
+          throw new Error("Business-hours schedule must be valid JSON.");
+        }
+        if (!schedule || typeof schedule !== "object" || Array.isArray(schedule)) {
+          throw new Error("Business-hours schedule must be a JSON object.");
+        }
+        return { timezone: values.timezone, schedule };
+      },
       successMessage: "Business hours updated",
     },
   },
@@ -337,6 +328,7 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
     path: HOLIDAYS_PATH,
     title: "Holiday Calendars",
     description: "Organization holiday calendars",
+    readPermission: "organization.read",
     sectionLabel: "Organization Settings",
     rowId: "id",
     columns: [
@@ -354,166 +346,12 @@ export const orgSettingsConfigs: ResourceListConfig[] = [
     },
     pageSize: 20,
   },
-  {
-    path: DEFAULT_GROUP_PATH,
-    title: "Default Assignment Group",
-    description: "Default ticket assignment group",
-    sectionLabel: "Organization Settings",
-    rowId: "field",
-    columns: profileColumns,
-    source: {
-      kind: "api",
-      useList: asQueryHook(useGetOrganizationStructureQuery),
-      serverPagination: false,
-      extractRows: (payload: any) => {
-        const data = payload?.data;
-        if (!data) return [];
-        return [{ field: "Default Group", value: data.defaultAssignmentGroup?.name || "Not set" }];
-      },
-    },
-    pageSize: 20,
-  },
-  {
-    path: DEFAULT_PRIORITY_PATH,
-    title: "Default Ticket Priorities",
-    description: "Default priority for new tickets",
-    sectionLabel: "Organization Settings",
-    rowId: "field",
-    columns: profileColumns,
-    source: {
-      kind: "api",
-      useList: asQueryHook(useGetOrganizationStructureQuery),
-      serverPagination: false,
-      extractRows: (payload: any) => {
-        const data = payload?.data;
-        if (!data) return [];
-        return [{ field: "Default Priority", value: data.defaultTicketPriority || "Medium" }];
-      },
-    },
-    pageSize: 20,
-  },
-  {
-    path: DEFAULT_CATEGORY_PATH,
-    title: "Default Ticket Categories",
-    description: "Default category for new tickets",
-    sectionLabel: "Organization Settings",
-    rowId: "field",
-    columns: profileColumns,
-    source: {
-      kind: "api",
-      useList: asQueryHook(useGetOrganizationStructureQuery),
-      serverPagination: false,
-      extractRows: (payload: any) => {
-        const data = payload?.data;
-        if (!data) return [];
-        return [{ field: "Default Category", value: data.defaultTicketCategory?.name || "Not set" }];
-      },
-    },
-    pageSize: 20,
-  },
-  {
-    path: NUMBERING_PATH,
-    title: "Default Ticket Numbering Preferences",
-    description: "Ticket numbering format and sequence",
-    sectionLabel: "Organization Settings",
-    rowId: "field",
-    columns: profileColumns,
-    source: {
-      kind: "api",
-      useList: asQueryHook(useGetOrganizationStructureQuery),
-      serverPagination: false,
-      extractRows: (payload: any) => {
-        const data = payload?.data;
-        if (!data) return [];
-        return [
-          { field: "Prefix", value: data.ticketNumberPrefix || "INC" },
-          { field: "Sequence", value: data.ticketNumberSequence || "00001" },
-          { field: "Format", value: data.ticketNumberFormat || "{PREFIX}-{SEQUENCE}" },
-        ];
-      },
-    },
-    pageSize: 20,
-  },
-  {
-    path: INVITATION_PATH,
-    title: "User Invitation Settings",
-    description: "User invitation email and expiration settings",
-    sectionLabel: "Organization Settings",
-    rowId: "field",
-    columns: profileColumns,
-    source: {
-      kind: "api",
-      useList: asQueryHook(useGetOrganizationStructureQuery),
-      serverPagination: false,
-      extractRows: (payload: any) => {
-        const data = payload?.data;
-        if (!data) return [];
-        return [
-          { field: "Invitation Expiry (days)", value: data.invitationExpiryDays || 7 },
-          { field: "Require Approval", value: data.requireInvitationApproval ? "Yes" : "No" },
-          { field: "Default Role", value: data.defaultInvitationRole || "Viewer" },
-        ];
-      },
-    },
-    pageSize: 20,
-  },
-  {
-    path: EMPLOYEE_CENTER_PATH,
-    title: "Employee Center Settings",
-    description: "Employee self-service portal settings",
-    sectionLabel: "Organization Settings",
-    rowId: "field",
-    columns: profileColumns,
-    source: {
-      kind: "api",
-      useList: asQueryHook(useGetOrganizationStructureQuery),
-      serverPagination: false,
-      extractRows: (payload: any) => {
-        const data = payload?.data;
-        if (!data) return [];
-        return [
-          { field: "Enabled", value: data.employeeCenterEnabled ? "Yes" : "No" },
-          { field: "Custom Domain", value: data.employeeCenterDomain || "-" },
-          { field: "SSO Enabled", value: data.employeeCenterSsoEnabled ? "Yes" : "No" },
-        ];
-      },
-    },
-    pageSize: 20,
-  },
-  {
-    path: PORTAL_CONFIG_PATH,
-    title: "Organization Portal Configuration",
-    description: "Portal appearance and behavior",
-    sectionLabel: "Organization Settings",
-    rowId: "key",
-    columns: settingsColumns,
-    source: {
-      kind: "api",
-      useList: asQueryHook(useGetPortalConfigQuery),
-      serverPagination: true,
-      extractRows: (p: any) => p?.data ?? [],
-      extractTotal: (p: any) => p?.meta?.total,
-    },
-    searchable: (row: any) => `${row.key}`,
-    pageSize: 20,
-    create: {
-      title: "Update Portal Config",
-      description: "Update portal configuration",
-      fields: [
-        { key: "key", label: "Config Key", type: "text", required: true },
-        { key: "value", label: "Value", type: "text", required: true },
-      ],
-      useCreate: asMutationHook(useUpdatePortalConfigMutation),
-      buildBody: (values: Record<string, unknown>) => values,
-      successMessage: "Portal config updated",
-    },
-  },
 ];
 
 function settingsValuePanel(key: string) {
   return {
     useGet: (): ResourceQueryResult => {
-      const result = useListSettingsQuery();
+      const result = useListSettingsQuery({ prefix: key, limit: 200 });
       const rows = (
         result.data as
           | { data?: Array<{ key: string; value: unknown }> }
@@ -537,63 +375,11 @@ function settingsValuePanel(key: string) {
 
 export const orgSettingsPanelConfigs: ConfigPanelConfig[] = [
   {
-    path: CUSTOM_FIELDS_PATH,
-    title: "Custom Fields",
-    description: "Custom fields for tickets, assets, CIs and more",
-    sectionLabel: "Organization Settings",
-    fields: [
-      { key: "label", label: "Field Label", type: "text", required: true },
-      { key: "key", label: "Field Key", type: "text", required: true },
-      { key: "fieldType", label: "Field Type", type: "select", required: true, options: [
-        { label: "Text", value: "text" },
-        { label: "Number", value: "number" },
-        { label: "Date", value: "date" },
-        { label: "Select", value: "select" },
-        { label: "Boolean", value: "boolean" },
-      ]},
-      { key: "entityType", label: "Entity Type", type: "select", required: true, options: [
-        { label: "Ticket", value: "ticket" },
-        { label: "Asset", value: "asset" },
-        { label: "CI", value: "ci" },
-        { label: "Change", value: "change" },
-        { label: "Problem", value: "problem" },
-      ]},
-      { key: "options", label: "Options (for select)", type: "textarea" },
-      { key: "required", label: "Required", type: "boolean" },
-    ],
-    useGet: asQueryHook(useListCustomFieldQuery),
-    useUpdate: asMutationHook(useUpdateCustomFieldMutation),
-    getValues: (payload: any) => payload?.data?.[0] ?? {},
-    buildBody: (values: Record<string, unknown>) => values,
-    saveLabel: "Save Field",
-    savedMessage: "Custom field saved",
-  },
-  {
-    path: FORM_CONFIG_PATH,
-    title: "Form Configuration",
-    description: "Form layouts and field configurations",
-    sectionLabel: "Organization Settings",
-    fields: [
-      { key: "name", label: "Form Name", type: "text", required: true },
-      { key: "entityType", label: "Entity Type", type: "select", required: true, options: [
-        { label: "Ticket", value: "ticket" },
-        { label: "Asset", value: "asset" },
-        { label: "CI", value: "ci" },
-      ]},
-      { key: "isDefault", label: "Default Form", type: "boolean" },
-      { key: "layout", label: "Layout (JSON)", type: "textarea" },
-    ],
-    useGet: asQueryHook(useListPortalFormsQuery),
-    useUpdate: asMutationHook(usePutPortalFormMutation),
-    getValues: (payload: any) => payload?.data?.[0] ?? {},
-    buildBody: (values: Record<string, unknown>) => values,
-    saveLabel: "Save Form",
-    savedMessage: "Form saved",
-  },
-  {
     path: UPLOAD_PATH,
     title: "Allowed File Types and Upload Limits",
     description: "Configure file upload restrictions",
+    readPermission: "settings.read",
+    updatePermission: "settings.manage",
     sectionLabel: "Organization Settings",
     fields: [
       { key: "allowedTypes", label: "Allowed Types", type: "text", placeholder: "Comma-separated MIME types" },
@@ -609,6 +395,8 @@ export const orgSettingsPanelConfigs: ConfigPanelConfig[] = [
     path: RETENTION_PATH,
     title: "Data Retention Settings",
     description: "Configure data retention policies",
+    readPermission: "settings.read",
+    updatePermission: "settings.manage",
     sectionLabel: "Organization Settings",
     fields: [
       { key: "ticketRetentionDays", label: "Ticket Retention (days)", type: "number" },
@@ -625,6 +413,8 @@ export const orgSettingsPanelConfigs: ConfigPanelConfig[] = [
     path: FEATURES_PATH,
     title: "Feature Availability",
     description: "Enable/disable features for your organization",
+    readPermission: "settings.read",
+    updatePermission: "settings.manage",
     sectionLabel: "Organization Settings",
     fields: [
       { key: "incidentManagement", label: "Incident Management", type: "boolean" },

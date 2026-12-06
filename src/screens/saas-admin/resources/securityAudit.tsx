@@ -37,7 +37,9 @@ const SECURITY_FIELDS_DEF = [
   {
     key: "passwordPolicy",
     label: "Password Policy",
-    type: "textarea" as const,
+    type: "json" as const,
+    jsonShape: "object" as const,
+    allowEmptyJson: true,
   },
   {
     key: "sessionTimeoutMinutes",
@@ -59,9 +61,10 @@ const securityGetValues = (payload: unknown) => {
     Record<string, unknown> | undefined;
   return {
     passwordPolicy:
-      typeof value?.passwordPolicy === "string"
-        ? String(value.passwordPolicy)
-        : JSON.stringify(value?.passwordPolicy ?? "", null, 2),
+      typeof value?.passwordPolicy === "string" &&
+      value.passwordPolicy.trim()
+        ? value.passwordPolicy
+        : JSON.stringify(value?.passwordPolicy ?? {}, null, 2),
     sessionTimeoutMinutes: Number(value?.sessionTimeoutMinutes ?? 60),
     requireMfaForStaff: Boolean(value?.requireMfaForStaff),
     ipAllowlist: Array.isArray(value?.ipAllowlist)
@@ -70,15 +73,24 @@ const securityGetValues = (payload: unknown) => {
   };
 };
 
-const securityBuildBody = (values: Record<string, unknown>) => ({
-  passwordPolicy: String(values.passwordPolicy ?? ""),
-  sessionTimeoutMinutes: Number(values.sessionTimeoutMinutes ?? 60),
-  requireMfaForStaff: Boolean(values.requireMfaForStaff),
-  ipAllowlist: String(values.ipAllowlist ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean),
-});
+const securityBuildBody = (values: Record<string, unknown>) => {
+  const sessionTimeoutMinutes = String(
+    values.sessionTimeoutMinutes ?? "",
+  ).trim();
+  return {
+    ...(String(values.passwordPolicy ?? "").trim()
+      ? { passwordPolicy: JSON.parse(String(values.passwordPolicy)) }
+      : {}),
+    ...(sessionTimeoutMinutes
+      ? { sessionTimeoutMinutes: Number(sessionTimeoutMinutes) }
+      : {}),
+    requireMfaForStaff: Boolean(values.requireMfaForStaff),
+    ipAllowlist: String(values.ipAllowlist ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  };
+};
 
 export const SECURITY_AUDIT_LISTS: ResourceListConfig[] = [
   {
@@ -103,10 +115,48 @@ export const SECURITY_AUDIT_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "name", label: "Name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
-        { key: "policyType", label: "Policy Type", type: "text" },
-        { key: "priority", label: "Priority", type: "number" },
+        {
+          key: "policyType",
+          label: "Policy Type",
+          type: "select",
+          required: true,
+          options: [
+            { value: "PASSWORD_POLICY", label: "Password Policy" },
+            { value: "SESSION_POLICY", label: "Session Policy" },
+            { value: "IP_ALLOWLIST", label: "IP Allowlist" },
+            { value: "MFA_ENFORCEMENT", label: "MFA Enforcement" },
+            { value: "ACCESS_WINDOW", label: "Access Window" },
+            { value: "API_RESTRICTION", label: "API Restriction" },
+          ],
+        },
+        {
+          key: "rules",
+          label: "Rules (JSON)",
+          type: "json",
+          jsonShape: "object",
+          required: true,
+          placeholder: '{"maxIdleMinutes":60}',
+          help:
+            "Rules are validated against the selected policy type by the backend.",
+        },
+        {
+          key: "priority",
+          label: "Priority",
+          type: "number",
+          defaultValue: 100,
+        },
+        {
+          key: "isEnabled",
+          label: "Enabled",
+          type: "boolean",
+          defaultValue: true,
+        },
       ],
       useCreate: asMutationHook(useCreateAccessPolicyMutation),
+      buildBody: (values) => ({
+        ...values,
+        rules: JSON.parse(String(values.rules)),
+      }),
     },
     actions: [
       {
@@ -366,7 +416,13 @@ export const SECURITY_AUDIT_PANELS: ConfigPanelConfig[] = [
         label: "Session Timeout (min)",
         type: "number",
       },
-      { key: "passwordPolicy", label: "Password Policy", type: "textarea" },
+      {
+        key: "passwordPolicy",
+        label: "Password Policy",
+        type: "json",
+        jsonShape: "object",
+        allowEmptyJson: true,
+      },
     ],
     useGet: asQueryHook(useGetSecuritySettingsQuery),
     useUpdate: asMutationHook(useUpdateSecuritySettingsMutation),

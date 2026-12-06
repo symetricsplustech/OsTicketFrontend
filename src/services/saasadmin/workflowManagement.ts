@@ -106,22 +106,22 @@ export const workflowManagementApi = saasadminApi.injectEndpoints({
         { type: "Workflow", id: runId },
       ],
     }),
-    getTenantWorkflowAssignments: build.query<ApiSuccess<ApiRecord>, string>({
-      query: (tenantId) => ({
-        url: `/admin/workflow-management/tenants/${encodeURIComponent(tenantId)}/assignments`,
+    getOrganizationWorkflowAssignments: build.query<ApiSuccess<ApiRecord>, string>({
+      query: (organizationId) => ({
+        url: `/admin/workflow-management/organizations/${encodeURIComponent(organizationId)}/assignments`,
       }),
-      providesTags: (_r, _e, tenantId) => [{ type: "Workflow", id: tenantId }],
+      providesTags: (_r, _e, organizationId) => [{ type: "Workflow", id: organizationId }],
     }),
-    setTenantWorkflowAssignments: build.mutation<
+    setOrganizationWorkflowAssignments: build.mutation<
       ApiSuccess<ApiRecord>,
-      { tenantId: string; body: ApiRecord }
+      { organizationId: string; body: ApiRecord }
     >({
-      query: ({ tenantId, body }) => ({
-        url: `/admin/workflow-management/tenants/${encodeURIComponent(tenantId)}/assignments`,
+      query: ({ organizationId, body }) => ({
+        url: `/admin/workflow-management/organizations/${encodeURIComponent(organizationId)}/assignments`,
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["Workflow", "Tenant"],
+      invalidatesTags: ["Workflow", "Organization"],
     }),
   }),
 });
@@ -138,6 +138,6 @@ export const {
   useListWorkflowRunsQuery,
   useGetWorkflowRunQuery,
   useCancelWorkflowRunMutation,
-  useGetTenantWorkflowAssignmentsQuery,
-  useSetTenantWorkflowAssignmentsMutation,
+  useGetOrganizationWorkflowAssignmentsQuery,
+  useSetOrganizationWorkflowAssignmentsMutation,
 } = workflowManagementApi;

@@ -13,7 +13,7 @@ import {
   useCreateDiscoveryProfileMutation,
 } from "@services/saasadmin";
 
-const SECTION = "CMDB & Asset Management";
+const SECTION = "Platform CMDB & Asset Rules";
 
 export const CMDB_ASSET_MANAGEMENT_LISTS: ResourceListConfig[] = [
   {
@@ -46,10 +46,46 @@ export const CMDB_ASSET_MANAGEMENT_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "key", label: "Key", type: "text", required: true },
         { key: "name", label: "Name", type: "text", required: true },
-        { key: "mode", label: "Mode", type: "text" },
+        { key: "description", label: "Description", type: "textarea" },
+        {
+          key: "mode",
+          label: "Discovery Mode",
+          type: "select",
+          required: true,
+          options: [
+            { value: "AGENT", label: "Agent" },
+            { value: "AGENTLESS", label: "Agentless" },
+            { value: "NETWORK_SCAN", label: "Network Scan" },
+          ],
+        },
         { key: "schedule", label: "Schedule", type: "text" },
+        {
+          key: "credentialsRef",
+          label: "Credentials Reference",
+          type: "text",
+          help: "Reference a secret stored by the backend; do not enter credentials here.",
+        },
+        {
+          key: "settings",
+          label: "Settings (JSON)",
+          type: "json",
+          jsonShape: "object",
+          allowEmptyJson: true,
+        },
+        {
+          key: "isEnabled",
+          label: "Enabled",
+          type: "boolean",
+          defaultValue: true,
+        },
       ],
       useCreate: asMutationHook(useCreateDiscoveryProfileMutation),
+      buildBody: (values) => ({
+        ...values,
+        ...(typeof values.settings === "string" && values.settings.trim()
+          ? { settings: JSON.parse(values.settings) }
+          : {}),
+      }),
     },
     stats: [
       {
@@ -94,8 +130,24 @@ export const CMDB_ASSET_MANAGEMENT_LISTS: ResourceListConfig[] = [
         { key: "key", label: "Key", type: "text", required: true },
         { key: "name", label: "Name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
+        { key: "icon", label: "Icon", type: "text" },
+        {
+          key: "fields",
+          label: "CI Fields (JSON array)",
+          type: "json",
+          jsonShape: "array",
+          required: true,
+          placeholder:
+            '[{"key":"hostname","label":"Hostname","type":"string","required":true}]',
+          help:
+            "Each field needs a unique key, label and type. Enum fields need options; reference fields need referenceType.",
+        },
       ],
       useCreate: asMutationHook(useCreateCiTypeMutation),
+      buildBody: (values) => ({
+        ...values,
+        fields: JSON.parse(String(values.fields)),
+      }),
     },
     stats: [
       {
@@ -133,6 +185,14 @@ export const CMDB_ASSET_MANAGEMENT_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "key", label: "Key", type: "text", required: true },
         { key: "name", label: "Name", type: "text", required: true },
+        { key: "description", label: "Description", type: "textarea" },
+        {
+          key: "parentId",
+          label: "Parent Category",
+          type: "select",
+          optionsSource: "asset-categories",
+        },
+        { key: "depreciation", label: "Depreciation Rule", type: "text" },
       ],
       useCreate: asMutationHook(useCreateAssetCategoryMutation),
     },
@@ -176,8 +236,27 @@ export const CMDB_ASSET_MANAGEMENT_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "key", label: "Key", type: "text", required: true },
         { key: "name", label: "Name", type: "text", required: true },
-        { key: "sourceTypeKey", label: "Source Type Key", type: "text" },
-        { key: "targetTypeKey", label: "Target Type Key", type: "text" },
+        { key: "description", label: "Description", type: "textarea" },
+        {
+          key: "sourceTypeKey",
+          label: "Source CI Type",
+          type: "select",
+          optionsSource: "ci-types",
+          optionValueField: "key",
+        },
+        {
+          key: "targetTypeKey",
+          label: "Target CI Type",
+          type: "select",
+          optionsSource: "ci-types",
+          optionValueField: "key",
+        },
+        {
+          key: "isDirectional",
+          label: "Directional",
+          type: "boolean",
+          defaultValue: true,
+        },
       ],
       useCreate: asMutationHook(useCreateRelationshipTypeMutation),
     },

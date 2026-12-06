@@ -1,6 +1,6 @@
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 import { StatusBadge } from "@/screens/saas-admin/components/ui/StatusBadge";
-import { VARIANT_FROM_STATUS } from "@/screens/saas-admin/components/resource/types";
+import { VARIANT_FROM_STATUS } from "@components/common/resource/types";
 
 export function statusColumn<T extends Record<string, unknown>>(
   accessor: keyof T | string,

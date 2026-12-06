@@ -29,12 +29,12 @@ import { canAny } from "@services/authorization/permissions";
 export const ORGANIZATION_ADMIN_BASE_PATH = "/organization";
 
 /**
- * Tenant-scoped read permissions from the backend tenant permission catalog
- * (`backend/src/shared/permissions/tenant-catalog.ts`). Holding any of these
+ * Organization-scoped read permissions from the backend organization permission catalog
+ * (`backend/src/shared/permissions/organization-catalog.ts`). Holding any of these
  * grants marks a session as an organization-workspace user. Platform
- * (`admin.*` / `itsm.*` / `tenant.*`) grants never satisfy these codes.
+ * (`admin.*` / `itsm.*` / `organization.*`) grants never satisfy these codes.
  */
-export const TENANT_READ_PERMISSIONS: string[] = [
+export const ORGANIZATION_READ_PERMISSIONS: string[] = [
   "dashboard.read",
   "organization.read",
   "users.read",
@@ -74,7 +74,6 @@ export const TENANT_READ_PERMISSIONS: string[] = [
   "notifications.read",
   "announcements.read",
   "integrations.read",
-  "api_keys.read",
   "webhooks.read",
   "vendors.read",
   "reports.read",
@@ -89,7 +88,7 @@ export const TENANT_READ_PERMISSIONS: string[] = [
   "settings.read",
 ];
 
-const TENANT_READ_SET = new Set(TENANT_READ_PERMISSIONS);
+const ORGANIZATION_READ_SET = new Set(ORGANIZATION_READ_PERMISSIONS);
 
 export interface OrganizationAdminNavigationChild {
   key: string;
@@ -119,13 +118,15 @@ export interface OrganizationAdminNavigationSection {
   label: string;
   description: string;
   icon: LucideIcon;
-  /** Tenant read grants that reveal the section. Empty = visible to any member. */
+  /** Organization read grants that reveal the section. Empty = visible to any member. */
   permissions: string[];
   items: OrganizationAdminNavigationItem[];
 }
 
 /** A leaf label (or `{ label, hidden }` for action screens kept out of the sidebar). */
-type LeafSeed = string | { label: string; hidden?: boolean };
+type LeafSeed =
+  | string
+  | { label: string; hidden?: boolean; permissions?: string[] };
 
 /** A leaf, or a `[group label, child seeds]` subgroup. */
 type ItemSeed = LeafSeed | [string, LeafSeed[]];
@@ -135,7 +136,7 @@ interface SectionSeed {
   label: string;
   description: string;
   icon: LucideIcon;
-  /** Tenant read grants that reveal the section. Empty = visible to any member. */
+  /** Organization read grants that reveal the section. Empty = visible to any member. */
   permissions: string[];
   items: ItemSeed[];
 }
@@ -157,6 +158,7 @@ const SECTION_SEEDS: SectionSeed[] = [
     permissions: ["dashboard.read"],
     items: [
       "Organization Overview",
+      { label: "Setup Wizard", permissions: ["organization.update", "settings.manage"] },
       "Operational Summary",
       "My Tasks & Approvals",
       "Open Incidents Summary",
@@ -239,7 +241,7 @@ const SECTION_SEEDS: SectionSeed[] = [
   {
     key: "roles-access-control",
     label: "Roles & Access Control",
-    description: "Tenant-scoped roles, permissions and access governance",
+    description: "Organization-scoped roles, permissions and access governance",
     icon: ShieldCheck,
     permissions: [
       "roles.read",
@@ -325,6 +327,7 @@ const SECTION_SEEDS: SectionSeed[] = [
     items: [
       "Service Desk Overview",
       "All Service Desk Tickets",
+      "Interactions",
       "My Organization's Queues",
       "Assignment Groups",
       "Ticket Routing Rules",
@@ -339,6 +342,42 @@ const SECTION_SEEDS: SectionSeed[] = [
       "Overdue Tickets",
       "Service Desk Activity History",
       "Create Ticket",
+      "Remote Engineer Workspace",
+    ],
+  },
+  {
+    key: "approvals",
+    label: "Approvals",
+    description: "Review and decide on change, request and major incident approvals",
+    icon: ShieldCheck,
+    permissions: ["approvals.read"],
+    items: [
+      "All Approvals",
+    ],
+  },
+  {
+    key: "field-service",
+    label: "Field Service",
+    description: "Dispatch field engineers, manage site visits and field jobs",
+    icon: Truck,
+    permissions: ["service_desk.read"],
+    items: [
+      "Field Service Dispatch",
+      "Work Orders",
+      "Field Engineer Workspace",
+      "Field Jobs",
+      "Engineer Schedules",
+      "Site Visits",
+    ],
+  },
+  {
+    key: "employee-center",
+    label: "Employee Center",
+    description: "Personalized service portal for requests, knowledge and approvals",
+    icon: LayoutDashboard,
+    permissions: [],
+    items: [
+      "Employee Center",
     ],
   },
   {
@@ -437,6 +476,7 @@ const SECTION_SEEDS: SectionSeed[] = [
     items: [
       "Request Overview",
       "All Service Requests",
+      "Universal Requests",
       "Request Categories",
       "Request Templates",
       "Request Assignment Rules",
@@ -734,6 +774,8 @@ const SECTION_SEEDS: SectionSeed[] = [
       "Vendor Performance Reports",
       "Audit Reports",
       "Custom Report Builder",
+      "Saved Filters",
+      "Saved Views",
       "Scheduled Reports",
       "Export History",
       "CSV / Excel Export",
@@ -779,12 +821,6 @@ const SECTION_SEEDS: SectionSeed[] = [
       "Timezone and Date Format",
       "Working Days and Hours",
       "Holiday Calendars",
-      "Default Assignment Group",
-      "Default Ticket Priorities",
-      "Default Ticket Categories",
-      "Default Ticket Numbering Preferences",
-      "User Invitation Settings",
-      "Employee Center Settings",
       "Organization Portal Configuration",
       "Custom Fields",
       "Form Configuration",
@@ -812,6 +848,16 @@ const SECTION_SEEDS: SectionSeed[] = [
       "Service Status",
       "Report a Problem",
       "Request a Feature",
+    ],
+  },
+  {
+    key: "operations",
+    label: "Operations / NOC",
+    description: "Events, alerts, service health and operational response",
+    icon: Gauge,
+    permissions: [],
+    items: [
+      "NOC Workspace",
     ],
   },
   {
@@ -844,6 +890,13 @@ function leafHidden(seed: LeafSeed): boolean {
   return typeof seed !== "string" && seed.hidden === true;
 }
 
+function leafPermissions(
+  seed: LeafSeed,
+  sectionPermissions: string[],
+): string[] {
+  return typeof seed === "string" ? sectionPermissions : seed.permissions ?? sectionPermissions;
+}
+
 function buildItem(
   sectionKey: string,
   sectionLabel: string,
@@ -863,7 +916,7 @@ function buildItem(
       hint: `${label} · ${sectionLabel}`,
       path: `${ORGANIZATION_ADMIN_BASE_PATH}/${sectionKey}/${itemSlug}`,
       icon,
-      permissions: sectionPermissions,
+      permissions: leafPermissions(seed, sectionPermissions),
       ...(leafHidden(seed) ? { hidden: true } : {}),
     };
   }
@@ -884,7 +937,7 @@ function buildItem(
         label: childLabel,
         hint: `${childLabel} · ${groupLabel}`,
         path: `${ORGANIZATION_ADMIN_BASE_PATH}/${sectionKey}/${groupSlug}/${childSlug}`,
-        permissions: sectionPermissions,
+        permissions: leafPermissions(childSeed, sectionPermissions),
         ...(leafHidden(childSeed) ? { hidden: true } : {}),
       };
     }),
@@ -922,7 +975,7 @@ export function canViewOrganizationAdminItem(
 
 /**
  * True when the session holds any organization-workspace capability. Driven by
- * the backend tenant permission catalog; `*` (platform owner) and the legacy
+ * the backend organization permission catalog; `*` (platform owner) and the legacy
  * `org.*` demo scope also qualify.
  */
 export function canAccessOrganizationAdmin(
@@ -932,7 +985,7 @@ export function canAccessOrganizationAdmin(
     (permission) =>
       permission === "*" ||
       permission.startsWith("org.") ||
-      TENANT_READ_SET.has(permission),
+      ORGANIZATION_READ_SET.has(permission),
   );
 }
 

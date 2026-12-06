@@ -1,10 +1,13 @@
-import type { ResourceListConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig } from "@components/common/resource/types";
+import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useListSupportTicketQuery,
   useListKnowledgeArticleQuery,
   useCreateSupportTicketMutation,
-} from "@services/tenantadmin";
+  useGetOrganizationBrandingQuery,
+  useGetOrganizationQuery,
+} from "@services/organizationadmin";
+import { usePlatformHealthQuery } from "@services/auth/authApi";
 import { statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
@@ -37,14 +40,69 @@ const ticketColumns: Column<any>[] = [
 const statusColumns: Column<any>[] = [
   { key: "service", header: "Service", render: (row: any) => row.service },
   { key: "status", header: "Status", render: (row: any) => row.status },
-  { key: "updatedAt", header: "Last Updated", render: (row: any) => row.updatedAt ? new Date(row.updatedAt).toLocaleString() : "-" },
+  { key: "version", header: "Version", render: (row: any) => row.version },
+  {
+    key: "uptime",
+    header: "Uptime",
+    render: (row: any) => {
+      if (!Number.isFinite(row.uptimeSeconds)) return "—";
+      const uptimeMinutes = Math.floor(row.uptimeSeconds / 60);
+      return `${Math.floor(uptimeMinutes / 60)}h ${uptimeMinutes % 60}m`;
+    },
+  },
 ];
+
+function usePlatformStatusQuery() {
+  const query = usePlatformHealthQuery();
+  const health = query.data?.data;
+  return {
+    ...query,
+    data: {
+      data: health
+        ? [
+            {
+              service: "Platform API",
+              status: health.status,
+              version: health.version,
+              uptimeSeconds: health.uptimeSeconds,
+            },
+          ]
+        : [],
+    },
+  };
+}
+
+function useSupportContactQuery() {
+  const organization = useGetOrganizationQuery();
+  const branding = useGetOrganizationBrandingQuery();
+  const profile = organization.data?.data;
+  const theme = branding.data?.data;
+  const rows = [
+    { field: "Organization", value: profile?.name },
+    { field: "Primary contact", value: profile?.primaryContactName },
+    { field: "Contact email", value: profile?.primaryContactEmail },
+    { field: "Support URL", value: theme?.supportUrl },
+  ].filter((row) => Boolean(row.value));
+
+  return {
+    data: { data: rows },
+    isLoading: organization.isLoading || branding.isLoading,
+    isFetching: organization.isFetching || branding.isFetching,
+    isError: organization.isError || branding.isError,
+    error: organization.error ?? branding.error,
+    refetch: () => {
+      void organization.refetch();
+      void branding.refetch();
+    },
+  };
+}
 
 export const helpSupportConfigs: ResourceListConfig[] = [
   {
     path: HELP_CENTER_PATH,
     title: "Help Center",
     description: "Browse help articles and guides",
+    readPermission: "knowledge.read",
     sectionLabel: "Help & Support",
     rowId: "id",
     columns: articleColumns,
@@ -63,6 +121,7 @@ export const helpSupportConfigs: ResourceListConfig[] = [
     path: DOCS_PATH,
     title: "Documentation",
     description: "Complete product documentation",
+    readPermission: "knowledge.read",
     sectionLabel: "Help & Support",
     rowId: "id",
     columns: articleColumns,
@@ -81,6 +140,7 @@ export const helpSupportConfigs: ResourceListConfig[] = [
     path: GETTING_STARTED_PATH,
     title: "Getting Started",
     description: "Quick start guides for new users",
+    readPermission: "knowledge.read",
     sectionLabel: "Help & Support",
     rowId: "id",
     columns: articleColumns,
@@ -106,8 +166,9 @@ export const helpSupportConfigs: ResourceListConfig[] = [
       { key: "value", header: "Value", render: (row: any) => row.value },
     ],
     source: {
-      kind: "static",
-      rows: [],
+      kind: "api",
+      useList: asQueryHook(useSupportContactQuery),
+      extractRows: (payload: any) => payload?.data ?? [],
     },
     emptyTitle: "No support contact details configured",
     emptyDescription:
@@ -131,6 +192,7 @@ export const helpSupportConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Support Ticket",
       description: "Submit a support request to the platform team",
+      permission: "support.manage",
       fields: [
         { key: "subject", label: "Subject", type: "text", required: true },
         { key: "category", label: "Category", type: "select", required: true, options: [
@@ -163,6 +225,7 @@ export const helpSupportConfigs: ResourceListConfig[] = [
     path: MY_TICKETS_PATH,
     title: "My Support Tickets",
     description: "Your support tickets with platform team",
+    readPermission: "support.read",
     sectionLabel: "Help & Support",
     rowId: "id",
     columns: ticketColumns,
@@ -189,6 +252,7 @@ export const helpSupportConfigs: ResourceListConfig[] = [
     path: TICKET_HISTORY_PATH,
     title: "Support Ticket History",
     description: "All your past support tickets",
+    readPermission: "support.read",
     sectionLabel: "Help & Support",
     rowId: "id",
     columns: ticketColumns,
@@ -206,17 +270,18 @@ export const helpSupportConfigs: ResourceListConfig[] = [
   {
     path: SERVICE_STATUS_PATH,
     title: "Service Status",
-    description: "Platform service status and incidents",
+    description: "Platform API status and uptime",
     sectionLabel: "Help & Support",
     rowId: "service",
     columns: statusColumns,
     source: {
-      kind: "static",
-      rows: [],
+      kind: "api",
+      useList: asQueryHook(usePlatformStatusQuery),
+      extractRows: (payload: any) => payload?.data ?? [],
     },
-    emptyTitle: "No status feed connected",
+    emptyTitle: "Platform status unavailable",
     emptyDescription:
-      "Platform status data isn't connected for this deployment.",
+      "The platform health API did not return status data.",
     pageSize: 20,
   },
   {
@@ -236,6 +301,7 @@ export const helpSupportConfigs: ResourceListConfig[] = [
     create: {
       title: "Report a Problem",
       description: "Report a bug or issue with the platform",
+      permission: "support.manage",
       fields: [
         { key: "title", label: "Title", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea", required: true },
@@ -276,6 +342,7 @@ export const helpSupportConfigs: ResourceListConfig[] = [
     create: {
       title: "Request a Feature",
       description: "Submit a feature request",
+      permission: "support.manage",
       fields: [
         { key: "title", label: "Feature Title", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea", required: true },

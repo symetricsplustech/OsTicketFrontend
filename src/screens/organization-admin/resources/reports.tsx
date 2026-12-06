@@ -1,16 +1,14 @@
-import type { ResourceListConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig } from "@components/common/resource/types";
+ import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useListReportCatalogQuery,
   useListReportRunsQuery,
   useListExportJobQuery,
   useListImportJobQuery,
-  useListSupportTicketQuery,
   useCreateExportJobMutation,
   useRunReportMutation,
   useCreateImportJobMutation,
-  useCreateSupportTicketMutation,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import { statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
@@ -18,7 +16,6 @@ const CATALOG_PATH = "/organization/reports-analytics/custom-report-builder";
 const RUNS_PATH = "/organization/reports-analytics/scheduled-reports";
 const EXPORT_PATH = "/organization/reports-analytics/export-history";
 const IMPORT_PATH = "/organization/organization-users/user-management/user-import-history";
-const SUPPORT_PATH = "/organization/help-support/my-support-tickets";
 
 const OVERVIEW_REPORTS_PATH = "/organization/reports-analytics/organization-overview-reports";
 const RA_INCIDENT_REPORTS_PATH = "/organization/reports-analytics/incident-reports";
@@ -76,13 +73,6 @@ const importColumns: Column<any>[] = [
   statusColumn<any>("status"),
 ];
 
-const supportColumns: Column<any>[] = [
-  { key: "id", header: "Ticket", render: (row: any) => row.id },
-  { key: "subject", header: "Subject", render: (row: any) => row.subject },
-  { key: "status", header: "Status", render: (row: any) => row.status },
-  { key: "createdAt", header: "Created", render: (row: any) => row.createdAt ? new Date(row.createdAt).toLocaleString() : "-" },
-];
-
 const reportCatalogColumns: Column<any>[] = [
   { key: "name", header: "Report", render: (row: any) => row.name },
   { key: "key", header: "Key", render: (row: any) => row.key },
@@ -98,6 +88,7 @@ function reportCatalogConfig(
     path,
     title,
     description: `${title} from the organization report catalog`,
+    readPermission: "reports.read",
     sectionLabel,
     rowId: "key",
     columns: reportCatalogColumns,
@@ -117,7 +108,8 @@ export const reportsConfigs: ResourceListConfig[] = [
   {
     path: CATALOG_PATH,
     title: "Report Catalog",
-    description: "Available reports and custom report builder",
+    description: "Available reports from the organization report catalog",
+    readPermission: "reports.read",
     sectionLabel: "Reports & Analytics",
     rowId: "id",
     columns: catalogColumns,
@@ -131,23 +123,12 @@ export const reportsConfigs: ResourceListConfig[] = [
     searchable: (row: any) => `${row.name} ${row.description || ""}`,
     pageSize: 20,
     detailPath: (row: any) => `${CATALOG_PATH}/${row.id}`,
-    create: {
-      title: "Create Report",
-      description: "Create a new custom report.",
-      fields: [
-        { key: "name", label: "Report name", type: "text", required: true },
-        { key: "description", label: "Description", type: "textarea" },
-        { key: "query", label: "Query (JSON)", type: "textarea", required: true },
-      ],
-      useCreate: asMutationHook(useCreateExportJobMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, description: values.description, query: JSON.parse(values.query as string) }),
-      successMessage: "Report created",
-    },
   },
   {
     path: RUNS_PATH,
     title: "Scheduled Reports",
     description: "Report execution history and scheduling",
+    readPermission: "reports.read",
     sectionLabel: "Reports & Analytics",
     rowId: "id",
     columns: runsColumns,
@@ -177,6 +158,7 @@ export const reportsConfigs: ResourceListConfig[] = [
     create: {
       title: "Run Report",
       description: "Execute a report with custom parameters.",
+      permission: "reports.run",
       fields: [
         { key: "reportKey", label: "Report key", type: "text", required: true },
         { key: "limit", label: "Limit", type: "number" },
@@ -190,6 +172,7 @@ export const reportsConfigs: ResourceListConfig[] = [
     path: EXPORT_PATH,
     title: "Export History",
     description: "Data export jobs and history",
+    readPermission: "exports.read",
     sectionLabel: "Reports & Analytics",
     rowId: "id",
     columns: exportColumns,
@@ -206,6 +189,7 @@ export const reportsConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Export",
       description: "Create a new data export job.",
+      permission: "exports.manage",
       fields: [
         { key: "format", label: "Format", type: "text", required: true },
         { key: "reason", label: "Reason", type: "text", required: true },
@@ -219,6 +203,7 @@ export const reportsConfigs: ResourceListConfig[] = [
     path: IMPORT_PATH,
     title: "Import Jobs",
     description: "Data import history and status",
+    readPermission: "imports.read",
     sectionLabel: "Reports & Analytics",
     rowId: "id",
     columns: importColumns,
@@ -235,6 +220,7 @@ export const reportsConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Import",
       description: "Start a new data import.",
+      permission: "imports.manage",
       fields: [
         { key: "sourceType", label: "Source type", type: "text", required: true },
         { key: "file", label: "File", type: "text", required: true },
@@ -242,35 +228,6 @@ export const reportsConfigs: ResourceListConfig[] = [
       useCreate: asMutationHook(useCreateImportJobMutation),
       buildBody: (values: Record<string, unknown>) => ({ sourceType: values.sourceType, file: values.file }),
       successMessage: "Import started",
-    },
-  },
-  {
-    path: SUPPORT_PATH,
-    title: "My Support Tickets",
-    description: "Support tickets submitted to platform",
-    sectionLabel: "Help & Support",
-    rowId: "id",
-    columns: supportColumns,
-    source: {
-      kind: "api",
-      useList: asQueryHook(useListSupportTicketQuery),
-      serverPagination: true,
-      extractRows: (p: any) => p?.data ?? [],
-      extractTotal: (p: any) => p?.meta?.total,
-    },
-    searchable: (row: any) => `${row.id} ${row.subject}`,
-    pageSize: 20,
-    detailPath: (row: any) => `${SUPPORT_PATH}/${row.id}`,
-    create: {
-      title: "Create Support Ticket",
-      description: "Submit a new support ticket.",
-      fields: [
-        { key: "subject", label: "Subject", type: "text", required: true },
-        { key: "body", label: "Body", type: "textarea", required: true },
-      ],
-      useCreate: asMutationHook(useCreateSupportTicketMutation),
-      buildBody: (values: Record<string, unknown>) => ({ subject: values.subject, body: values.body }),
-      successMessage: "Support ticket created",
     },
   },
   reportCatalogConfig(OVERVIEW_REPORTS_PATH, "Organization Overview Reports", "Reports & Analytics"),

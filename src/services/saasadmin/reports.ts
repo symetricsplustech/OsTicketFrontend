@@ -1,6 +1,8 @@
 import { saasadminApi, API_URL } from "./base";
 import type { ApiSuccess, ApiRecord, ListQuery } from "./types";
 import { TokenStore } from "@services/auth/tokenStore";
+import { logout } from "@services/auth/authSlice";
+import { store } from "@store";
 
 /**
  * Reporting and exports — mounted at `/admin/reports`.
@@ -62,9 +64,9 @@ export const reportsApi = saasadminApi.injectEndpoints({
       }),
       invalidatesTags: ["Report"],
     }),
-    tenantUsageReport: build.query<ApiSuccess<ApiRecord>, ListQuery | void>({
+    organizationUsageReport: build.query<ApiSuccess<ApiRecord>, ListQuery | void>({
       query: (params) => ({
-        url: "/admin/reports/tenant-usage",
+        url: "/admin/reports/organization-usage",
         params: params ?? undefined,
       }),
       providesTags: ["Report"],
@@ -98,7 +100,7 @@ export const {
   useCreateReportExportMutation,
   useGetReportExportQuery,
   useDeleteReportExportMutation,
-  useTenantUsageReportQuery,
+  useOrganizationUsageReportQuery,
   useActivityReportQuery,
   useSecuritySummaryReportQuery,
 } = reportsApi;
@@ -106,16 +108,56 @@ export const {
 /**
  * Streams a completed report/export artifact through the authenticated API and
  * saves it as a file. Binary downloads cannot go through RTK Query JSON hooks
- * (they need the bearer token), so this fetches the blob directly.
+ * (they need the bearer token), so this fetches the blob directly. On HTTP 401
+ * it attempts one shared silent refresh (POST /auth/refresh) and retries; if
+ * refresh fails it logs the user out — mirroring `baseQueryWithAuth` so
+ * downloads are never stranded by an expired access token.
  */
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function refreshSession(): Promise<boolean> {
+  const refreshToken = TokenStore.getRefresh();
+  if (!refreshToken) return false;
+  try {
+    const response = await fetch(`${API_URL}/auth/refresh`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ refreshToken }),
+    });
+    if (!response.ok) return false;
+    const body = await response.json();
+    const session = (body as { data?: { accessToken?: unknown } })?.data;
+    if (!session || typeof session.accessToken !== "string") return false;
+    TokenStore.set(session.accessToken);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function downloadReportArtifact(runId: string): Promise<void> {
-  const token = TokenStore.get();
-  const response = await fetch(
-    `${API_URL}/admin/reports/runs/${encodeURIComponent(runId)}/download`,
-    {
+  const download = async (): Promise<Response> => {
+    const token = TokenStore.get();
+    return fetch(`${API_URL}/admin/reports/runs/${encodeURIComponent(runId)}/download`, {
       headers: token ? { authorization: `Bearer ${token}` } : {},
-    },
-  );
+    });
+  };
+
+  let response = await download();
+  if (response.status === 401) {
+    if (!refreshInFlight) {
+      refreshInFlight = refreshSession().finally(() => {
+        refreshInFlight = null;
+      });
+    }
+    const refreshed = await refreshInFlight;
+    if (!refreshed) {
+      store.dispatch(logout());
+      throw new Error("Session expired. Please sign in again.");
+    }
+    response = await download();
+  }
+
   if (!response.ok) {
     throw new Error(
       "This export is not ready or has expired. Generate a new export.",

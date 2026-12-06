@@ -15,6 +15,7 @@ import { Button, ErrorState } from "@components/common/ui";
 import { useListRolesQuery, useDeleteRoleMutation } from "@services/saasadmin";
 import type { ApiRecord } from "@services/saasadmin";
 import { apiErrorMessage } from "@services/http";
+import { useCan } from "@services/authorization/permissions";
 
 interface Role {
   id: string;
@@ -40,6 +41,7 @@ function mapRole(row: ApiRecord): Role {
 
 export function RolesManagementScreen() {
   const navigate = useNavigate();
+  const canManageRoles = useCan("admin.roles.manage");
   const { data, isLoading, isError } = useListRolesQuery({ limit: 100 });
   const [deleteRole] = useDeleteRoleMutation();
   const [searchQuery, setSearchQuery] = useState("");
@@ -156,6 +158,7 @@ export function RolesManagementScreen() {
     {
       label: "Edit",
       icon: <Edit className="h-3.5 w-3.5" />,
+      show: (row: Role) => canManageRoles && row.type === "custom",
       onClick: (row: Role) =>
         navigate(`/saas-admin/staff-management/roles/edit/${row.id}`),
     },
@@ -163,7 +166,8 @@ export function RolesManagementScreen() {
       label: "Delete",
       icon: <Trash2 className="h-3.5 w-3.5" />,
       variant: "danger" as const,
-      show: (row: Role) => row.type === "custom" && row.assignedUsers === 0,
+      show: (row: Role) =>
+        canManageRoles && row.type === "custom" && row.assignedUsers === 0,
       onClick: (row: Role) => {
         if (row.type === "custom" && row.assignedUsers === 0) {
           setDeleteTarget(row);
@@ -182,11 +186,13 @@ export function RolesManagementScreen() {
         { label: "Roles Management" },
       ]}
       actions={
-        <Button
-          onClick={() => navigate("/saas-admin/staff-management/roles/new")}
-        >
-          <Plus className="h-4 w-4 mr-2" /> Create Role
-        </Button>
+        canManageRoles ? (
+          <Button
+            onClick={() => navigate("/saas-admin/staff-management/roles/new")}
+          >
+            <Plus className="h-4 w-4 mr-2" /> Create Role
+          </Button>
+        ) : null
       }
     >
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">

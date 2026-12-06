@@ -4,7 +4,7 @@ import {
   firstAccessibleOrganizationAdminPath,
   locateOrganizationAdminScreen,
   ORGANIZATION_ADMIN_NAVIGATION,
-  TENANT_READ_PERMISSIONS,
+  ORGANIZATION_READ_PERMISSIONS,
 } from "../organizationAdminNavigation";
 
 const customersSection = ORGANIZATION_ADMIN_NAVIGATION.find(
@@ -12,7 +12,7 @@ const customersSection = ORGANIZATION_ADMIN_NAVIGATION.find(
 );
 
 describe("organization admin access", () => {
-  it("canAccessOrganizationAdmin requires a tenant grant", () => {
+  it("canAccessOrganizationAdmin requires a organization grant", () => {
     expect(canAccessOrganizationAdmin([])).toBe(false);
     expect(canAccessOrganizationAdmin(["admin.dashboard.read"])).toBe(false);
     expect(canAccessOrganizationAdmin(["itsm.incident.incident.read"])).toBe(
@@ -42,7 +42,7 @@ describe("organization admin access", () => {
   });
 
   it("firstAccessibleOrganizationAdminPath picks the first permitted destination", () => {
-    expect(firstAccessibleOrganizationAdminPath(TENANT_READ_PERMISSIONS)).toBe(
+    expect(firstAccessibleOrganizationAdminPath(ORGANIZATION_READ_PERMISSIONS)).toBe(
       "/organization/dashboard/organization-overview",
     );
     expect(firstAccessibleOrganizationAdminPath(["customers.read"])).toBe(
@@ -65,7 +65,7 @@ describe("organization admin access", () => {
     expect(directory?.item.key).toBe("customer-directory");
   });
 
-  it("includes customers.read in the tenant read catalogue", () => {
-    expect(TENANT_READ_PERMISSIONS).toContain("customers.read");
+  it("includes customers.read in the organization read catalogue", () => {
+    expect(ORGANIZATION_READ_PERMISSIONS).toContain("customers.read");
   });
 });

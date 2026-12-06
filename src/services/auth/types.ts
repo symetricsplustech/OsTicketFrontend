@@ -2,7 +2,7 @@ import type { ApiSuccess } from "@services/http";
 
 /**
  * Authentication flow types shared by every surface (SaaS admin and, later,
- * tenant/ITSM clients). Response envelopes (`ApiSuccess`) live in
+ * organization/ITSM clients). Response envelopes (`ApiSuccess`) live in
  * `@services/http`.
  */
 
@@ -33,6 +33,25 @@ export interface AuthSessionPayload {
   roles: string[];
   permissions: string[];
   accessibleAreas: string[];
+  activeOrganizationId?: string | null;
+  memberships?: OrganizationMembershipSummary[];
+}
+
+export interface OrganizationMembershipSummary {
+  membershipId: string;
+  organizationId: string;
+  organizationSlug: string;
+  organizationName: string;
+  organizationStatus: string;
+  roleKeys: string[];
+}
+
+export interface SwitchOrganizationResponse {
+  activeOrganizationId: string;
+  accessToken: string;
+  roles: string[];
+  permissions: string[];
+  memberships: OrganizationMembershipSummary[];
 }
 
 export interface LoginSuccess extends AuthSessionPayload {

@@ -1,17 +1,15 @@
-import type { ResourceListConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig } from "@components/common/resource/types";
+import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useListIncidentQuery,
   useListIncidentCategoryQuery,
   useListIncidentPriorityQuery,
   useListResolutionCodeQuery,
-  useListMajorIncidentQuery,
   useCreateIncidentMutation,
   useCreateIncidentCategoryMutation,
   useCreateIncidentPriorityMutation,
   useCreateResolutionCodeMutation,
-  useCreateMajorIncidentMutation,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import { statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
@@ -19,47 +17,40 @@ const INCIDENTS_PATH = "/organization/incident-management/all-incidents";
 const CAT_PATH = "/organization/incident-management/incident-categories";
 const PRI_PATH = "/organization/incident-management/impact-and-urgency-matrix";
 const RES_PATH = "/organization/incident-management/incident-resolution-codes";
-const MAJOR_PATH = "/organization/incident-management/major-incident-management";
 
 const incidentColumns: Column<any>[] = [
   { key: "id", header: "ID", render: (row: any) => row.id },
   { key: "title", header: "Title", render: (row: any) => row.title },
   { key: "category", header: "Category", render: (row: any) => row.category?.name || "-" },
-  { key: "priority", header: "Priority", render: (row: any) => row.priority?.name || "-" },
-  statusColumn<any>("status"),
+  { key: "priorityKey", header: "Priority", render: (row: any) => row.priorityKey ? String(row.priorityKey).toUpperCase() : "-" },
+  statusColumn<any>("statusKey"),
   { key: "assignee", header: "Assignee", render: (row: any) => row.assignee?.displayName || "Unassigned" },
   { key: "createdAt", header: "Created", render: (row: any) => row.createdAt ? new Date(row.createdAt).toLocaleString() : "-" },
 ];
 
 const catColumns: Column<any>[] = [
   { key: "name", header: "Category", render: (row: any) => row.name },
+  { key: "code", header: "Code", render: (row: any) => row.code },
   { key: "description", header: "Description", render: (row: any) => row.description || "" },
-  { key: "parent", header: "Parent", render: (row: any) => row.parent?.name || "—" },
+  { key: "parentId", header: "Parent ID", render: (row: any) => row.parentId || "—" },
   statusColumn<any>("status"),
 ];
 
 const priColumns: Column<any>[] = [
   { key: "name", header: "Priority", render: (row: any) => row.name },
-  { key: "impact", header: "Impact", render: (row: any) => row.impact },
-  { key: "urgency", header: "Urgency", render: (row: any) => row.urgency },
-  { key: "responseTime", header: "Response (min)", render: (row: any) => row.responseTime },
-  { key: "resolutionTime", header: "Resolution (min)", render: (row: any) => row.resolutionTime },
+  { key: "key", header: "Key", render: (row: any) => row.key },
+  { key: "level", header: "Level", render: (row: any) => row.level },
+  { key: "responseMinutes", header: "Response (min)", render: (row: any) => row.responseMinutes ?? "—" },
+  { key: "resolveMinutes", header: "Resolve (min)", render: (row: any) => row.resolveMinutes ?? "—" },
+  { key: "color", header: "Color", render: (row: any) => row.color || "—" },
   statusColumn<any>("status"),
 ];
 
 const resColumns: Column<any>[] = [
   { key: "code", header: "Code", render: (row: any) => row.code },
-  { key: "name", header: "Resolution", render: (row: any) => row.name },
+  { key: "label", header: "Resolution", render: (row: any) => row.label },
   { key: "description", header: "Description", render: (row: any) => row.description || "" },
   statusColumn<any>("status"),
-];
-
-const majorColumns: Column<any>[] = [
-  { key: "id", header: "ID", render: (row: any) => row.id },
-  { key: "title", header: "Title", render: (row: any) => row.title },
-  { key: "state", header: "State", render: (row: any) => row.state },
-  { key: "impact", header: "Impact", render: (row: any) => row.impact },
-  { key: "startedAt", header: "Started", render: (row: any) => row.startedAt ? new Date(row.startedAt).toLocaleString() : "-" },
 ];
 
 export const incidentsConfigs: ResourceListConfig[] = [
@@ -67,6 +58,7 @@ export const incidentsConfigs: ResourceListConfig[] = [
     path: INCIDENTS_PATH,
     title: "All Incidents",
     description: "Incident list and operational oversight",
+    readPermission: "incidents.read",
     sectionLabel: "Incident Management",
     rowId: "id",
     columns: incidentColumns,
@@ -84,21 +76,22 @@ export const incidentsConfigs: ResourceListConfig[] = [
         label: "Status",
         type: "select",
         options: [
-          { label: "Open", value: "OPEN" },
-          { label: "In Progress", value: "IN_PROGRESS" },
-          { label: "Resolved", value: "RESOLVED" },
-          { label: "Closed", value: "CLOSED" },
+          { label: "New", value: "new" },
+          { label: "In Progress", value: "in_progress" },
+          { label: "Resolved", value: "resolved" },
+          { label: "Closed", value: "closed" },
+          { label: "Reopened", value: "reopened" },
         ],
       },
       {
-        key: "priority",
+        key: "priorityKey",
         label: "Priority",
         type: "select",
         options: [
-          { label: "Critical", value: "CRITICAL" },
-          { label: "High", value: "HIGH" },
-          { label: "Medium", value: "MEDIUM" },
-          { label: "Low", value: "LOW" },
+          { label: "Critical", value: "critical" },
+          { label: "High", value: "high" },
+          { label: "Medium", value: "medium" },
+          { label: "Low", value: "low" },
         ],
       },
     ],
@@ -107,14 +100,15 @@ export const incidentsConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Incident",
       description: "Create a new incident.",
+      permission: "incidents.create",
       fields: [
         { key: "title", label: "Title", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
         { key: "categoryId", label: "Category ID", type: "text" },
-        { key: "priorityId", label: "Priority ID", type: "text" },
+        { key: "priorityKey", label: "Priority key", type: "text" },
       ],
       useCreate: asMutationHook(useCreateIncidentMutation),
-      buildBody: (values: Record<string, unknown>) => ({ title: values.title, description: values.description, categoryId: values.categoryId, priorityId: values.priorityId }),
+      buildBody: (values: Record<string, unknown>) => ({ title: values.title, description: values.description, categoryId: values.categoryId, priorityKey: values.priorityKey }),
       successMessage: "Incident created",
     },
   },
@@ -122,6 +116,7 @@ export const incidentsConfigs: ResourceListConfig[] = [
     path: CAT_PATH,
     title: "Incident Categories",
     description: "Incident categorization hierarchy",
+    readPermission: "incident_configuration.read",
     sectionLabel: "Incident Management",
     rowId: "id",
     columns: catColumns,
@@ -138,13 +133,15 @@ export const incidentsConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Category",
       description: "Create a new incident category.",
+      permission: "incident_configuration.manage",
       fields: [
         { key: "name", label: "Category name", type: "text", required: true },
+        { key: "code", label: "Code", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
         { key: "parentId", label: "Parent category ID", type: "text" },
       ],
       useCreate: asMutationHook(useCreateIncidentCategoryMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, description: values.description, parentId: values.parentId }),
+      buildBody: (values: Record<string, unknown>) => ({ name: values.name, code: values.code, description: values.description, parentId: values.parentId }),
       successMessage: "Category created",
     },
   },
@@ -152,6 +149,7 @@ export const incidentsConfigs: ResourceListConfig[] = [
     path: PRI_PATH,
     title: "Impact and Urgency Matrix",
     description: "Priority mapping from impact and urgency",
+    readPermission: "incident_configuration.read",
     sectionLabel: "Incident Management",
     rowId: "id",
     columns: priColumns,
@@ -168,15 +166,26 @@ export const incidentsConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Priority",
       description: "Create a new priority level.",
+      permission: "incident_configuration.manage",
       fields: [
         { key: "name", label: "Priority name", type: "text", required: true },
-        { key: "impact", label: "Impact", type: "text", required: true },
-        { key: "urgency", label: "Urgency", type: "text", required: true },
-        { key: "responseTimeMinutes", label: "Response time (min)", type: "number" },
-        { key: "resolutionTimeMinutes", label: "Resolution time (min)", type: "number" },
+        { key: "key", label: "Key", type: "text", required: true },
+        { key: "level", label: "Level", type: "number" },
+        { key: "responseMinutes", label: "Response time (min)", type: "number" },
+        { key: "resolveMinutes", label: "Resolve time (min)", type: "number" },
+        { key: "color", label: "Color", type: "text" },
+        { key: "description", label: "Description", type: "textarea" },
       ],
       useCreate: asMutationHook(useCreateIncidentPriorityMutation),
-      buildBody: (values: Record<string, unknown>) => ({ name: values.name, impact: values.impact, urgency: values.urgency, responseTimeMinutes: Number(values.responseTimeMinutes) || 0, resolutionTimeMinutes: Number(values.resolutionTimeMinutes) || 0 }),
+      buildBody: (values: Record<string, unknown>) => ({
+        name: values.name,
+        key: values.key,
+        level: values.level === "" ? undefined : Number(values.level),
+        responseMinutes: values.responseMinutes === "" ? undefined : Number(values.responseMinutes),
+        resolveMinutes: values.resolveMinutes === "" ? undefined : Number(values.resolveMinutes),
+        color: values.color,
+        description: values.description,
+      }),
       successMessage: "Priority created",
     },
   },
@@ -184,6 +193,7 @@ export const incidentsConfigs: ResourceListConfig[] = [
     path: RES_PATH,
     title: "Incident Resolution Codes",
     description: "Standard resolution codes for incident closure",
+    readPermission: "incident_configuration.read",
     sectionLabel: "Incident Management",
     rowId: "id",
     columns: resColumns,
@@ -194,56 +204,28 @@ export const incidentsConfigs: ResourceListConfig[] = [
       extractRows: (p: any) => p?.data ?? [],
       extractTotal: (p: any) => p?.meta?.total,
     },
-    searchable: (row: any) => `${row.code} ${row.name}`,
+    searchable: (row: any) => `${row.code} ${row.label}`,
     pageSize: 20,
     detailPath: (row: any) => `${RES_PATH}/${row.id}`,
     create: {
       title: "Create Resolution Code",
       description: "Create a new resolution code.",
+      permission: "incident_configuration.manage",
       fields: [
         { key: "code", label: "Code", type: "text", required: true },
-        { key: "name", label: "Name", type: "text", required: true },
+        { key: "label", label: "Label", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
       ],
       useCreate: asMutationHook(useCreateResolutionCodeMutation),
-      buildBody: (values: Record<string, unknown>) => ({ code: values.code, name: values.name, description: values.description }),
+      buildBody: (values: Record<string, unknown>) => ({ code: values.code, label: values.label, description: values.description }),
       successMessage: "Resolution code created",
-    },
-  },
-  {
-    path: MAJOR_PATH,
-    title: "Major Incident Management",
-    description: "Major incident tracking and communication",
-    sectionLabel: "Incident Management",
-    rowId: "id",
-    columns: majorColumns,
-    source: {
-      kind: "api",
-      useList: asQueryHook(useListMajorIncidentQuery),
-      serverPagination: true,
-      extractRows: (p: any) => p?.data ?? [],
-      extractTotal: (p: any) => p?.meta?.total,
-    },
-    searchable: (row: any) => `${row.id} ${row.title}`,
-    pageSize: 20,
-    detailPath: (row: any) => `${MAJOR_PATH}/${row.id}`,
-    create: {
-      title: "Create Major Incident",
-      description: "Create a new major incident.",
-      fields: [
-        { key: "title", label: "Title", type: "text", required: true },
-        { key: "description", label: "Description", type: "textarea" },
-        { key: "impact", label: "Impact", type: "text" },
-      ],
-      useCreate: asMutationHook(useCreateMajorIncidentMutation),
-      buildBody: (values: Record<string, unknown>) => ({ title: values.title, description: values.description, impact: values.impact }),
-      successMessage: "Major incident created",
     },
   },
   {
     path: "/organization/incident-management/priority-mapping",
     title: "Priority Mapping",
     description: "Priority mapping from impact and urgency",
+    readPermission: "incident_configuration.read",
     sectionLabel: "Incident Management",
     rowId: "id",
     columns: priColumns,

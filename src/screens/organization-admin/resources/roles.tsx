@@ -1,11 +1,10 @@
-import type { ResourceListConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig } from "@components/common/resource/types";
+import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useListRolesQuery,
   useCreateRoleMutation,
-  useGetPermissionCatalogQuery,
-  useListTenantPermissionsQuery,
-} from "@services/tenantadmin";
+  useListOrganizationPermissionsQuery,
+} from "@services/organizationadmin";
 import { statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
@@ -23,8 +22,7 @@ const rolesColumns: Column<any>[] = [
 const permColumns: Column<any>[] = [
   { key: "code", header: "Code", render: (row: any) => row.code },
   { key: "name", header: "Permission", render: (row: any) => row.name },
-  { key: "group", header: "Group", render: (row: any) => row.group || "-" },
-  { key: "scope", header: "Scope", render: (row: any) => row.scope },
+  { key: "module", header: "Module", render: (row: any) => row.module || "-" },
   { key: "description", header: "Description", render: (row: any) => row.description || "" },
 ];
 
@@ -32,7 +30,8 @@ export const rolesConfigs: ResourceListConfig[] = [
   {
     path: ROLES_PATH,
     title: "All Roles",
-    description: "Tenant-scoped roles and permissions",
+    description: "Organization-scoped roles and permissions",
+    readPermission: "roles.read",
     sectionLabel: "Roles & Access Control",
     rowId: "id",
     columns: rolesColumns,
@@ -49,6 +48,7 @@ export const rolesConfigs: ResourceListConfig[] = [
     create: {
       title: "Create Role",
       description: "Create a new role.",
+      permission: "roles.create",
       fields: [
         { key: "name", label: "Role name", type: "text", required: true },
         { key: "key", label: "Role key", type: "text", required: true },
@@ -63,17 +63,18 @@ export const rolesConfigs: ResourceListConfig[] = [
     path: PERMS_PATH,
     title: "Permission Catalog",
     description: "All permissions available to roles in this organization",
+    readPermission: "permissions.read",
     sectionLabel: "Roles & Access Control",
     rowId: "id",
     columns: permColumns,
     source: {
       kind: "api",
-      useList: asQueryHook(useGetPermissionCatalogQuery),
+      useList: asQueryHook(useListOrganizationPermissionsQuery),
       serverPagination: true,
       extractRows: (p: any) => p?.data ?? [],
       extractTotal: (p: any) => p?.meta?.total,
     },
-    searchable: (row: any) => `${row.code} ${row.name} ${row.group || ""}`,
+    searchable: (row: any) => `${row.code} ${row.name} ${row.module || ""}`,
     pageSize: 20,
     detailPath: (row: any) => `${PERMS_PATH}/${row.id}`,
   },
@@ -103,17 +104,18 @@ export const rolesConfigs: ResourceListConfig[] = [
       path: entry.path,
       title: entry.title,
       description: entry.description,
+      readPermission: "permissions.read",
       sectionLabel: "Roles & Access Control",
       rowId: "id",
       columns: permColumns,
       source: {
         kind: "api",
-        useList: asQueryHook(useListTenantPermissionsQuery),
+        useList: asQueryHook(useListOrganizationPermissionsQuery),
         serverPagination: true,
         extractRows: (p: any) => p?.data ?? [],
         extractTotal: (p: any) => p?.meta?.total,
       },
-      searchable: (row: any) => `${row.code} ${row.name} ${row.group || ""}`,
+      searchable: (row: any) => `${row.code} ${row.name} ${row.module || ""}`,
       pageSize: 20,
     }),
   ),

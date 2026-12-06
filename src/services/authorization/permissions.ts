@@ -9,8 +9,23 @@ export function useCan(permission: string): boolean {
   return matchesGrant(permissions, permission);
 }
 
-export function can(permissions: string[], permission: string): boolean {
+export function can(
+  permissions: readonly string[],
+  permission: string,
+): boolean {
   return matchesGrant(permissions, permission);
+}
+
+export function matchesPermissions(
+  grants: readonly string[],
+  required: string | readonly string[] | undefined,
+  mode: "all" | "any" = "all",
+): boolean {
+  if (!required) return true;
+  const permissions = Array.isArray(required) ? required : [required];
+  return mode === "any"
+    ? canAny(grants, permissions)
+    : permissions.every((permission) => can(grants, permission));
 }
 
 /**
@@ -57,11 +72,11 @@ export function canAny(
 }
 
 export const PERMISSIONS = {
-  tenantUserRead: "tenant.user.read",
-  tenantUserUpdate: "tenant.user.update",
-  tenantPermissionRead: "tenant.permission.read",
-  tenantPermissionGrant: "tenant.permission.grant",
-  tenantPermissionRevoke: "tenant.permission.revoke",
+  organizationUserRead: "organization.user.read",
+  organizationUserUpdate: "organization.user.update",
+  organizationPermissionRead: "organization.permission.read",
+  organizationPermissionGrant: "organization.permission.grant",
+  organizationPermissionRevoke: "organization.permission.revoke",
   auditRead: "itsm.core.audit_read",
 } as const;
 

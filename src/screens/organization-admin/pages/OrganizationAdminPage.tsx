@@ -6,8 +6,8 @@
  * replaced by this honest state.
  *
  * Screens with real endpoints are routed ABOVE this component in
- * `organizationAdminRoutes.tsx` via `TENANT_RESOURCE_LISTS`,
- * `TENANT_RESOURCE_PANELS` and `TENANT_SCREEN_ROUTES`.
+ * `organizationAdminRoutes.tsx` via `ORGANIZATION_RESOURCE_LISTS`,
+ * `ORGANIZATION_RESOURCE_PANELS` and `ORGANIZATION_SCREEN_ROUTES`.
  */
 export interface OrganizationAdminPageProps {
   sectionKey: string;

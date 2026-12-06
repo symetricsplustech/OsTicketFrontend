@@ -22,13 +22,13 @@ import {
   useCreateEscalationRuleMutation,
 } from "@services/saasadmin";
 
-const SECTION = "SLA Management";
+const SECTION = "Platform SLA Policies";
 
 export const SLA_MANAGEMENT_LISTS: ResourceListConfig[] = [
   {
     path: "/saas-admin/sla-management/policies",
     title: "SLA Policies",
-    description: "Platform-wide SLA policies applied to tenant assignments.",
+    description: "Platform-wide SLA policies applied to organization assignments.",
     sectionLabel: SECTION,
     rowId: "policyId",
     source: { kind: "api", useList: asQueryHook(useListSlaPoliciesQuery) },
@@ -67,8 +67,32 @@ export const SLA_MANAGEMENT_LISTS: ResourceListConfig[] = [
         { key: "key", label: "Key", type: "text", required: true },
         { key: "name", label: "Name", type: "text", required: true },
         { key: "description", label: "Description", type: "textarea" },
+        {
+          key: "serviceLevels",
+          label: "Service Levels (JSON array)",
+          type: "json",
+          jsonShape: "array",
+          required: true,
+          placeholder:
+            '[{"priority":"P1","responseMinutes":15,"resolutionMinutes":240}]',
+          help: "Add at least one priority with a positive response time; resolution time is optional.",
+        },
+        {
+          key: "settings",
+          label: "Settings (JSON)",
+          type: "json",
+          jsonShape: "object",
+          allowEmptyJson: true,
+        },
       ],
       useCreate: asMutationHook(useCreateSlaPolicyMutation),
+      buildBody: (values) => ({
+        ...values,
+        serviceLevels: JSON.parse(String(values.serviceLevels)),
+        ...(typeof values.settings === "string" && values.settings.trim()
+          ? { settings: JSON.parse(values.settings) }
+          : {}),
+      }),
     },
     actions: [
       {
@@ -77,7 +101,7 @@ export const SLA_MANAGEMENT_LISTS: ResourceListConfig[] = [
         useAction: asMutationHook(useEnableSlaPolicyMutation),
         buildArg: (row) => String(row.policyId ?? row.id),
         confirm: (row) =>
-          `Enable SLA policy "${row.name}"? It will apply to assigned tenants.`,
+          `Enable SLA policy "${row.name}"? It will apply to assigned organizations.`,
         successMessage: "Policy enabled.",
         show: (row) => String(row.status ?? "").toUpperCase() !== "ENABLED",
       },
@@ -88,7 +112,7 @@ export const SLA_MANAGEMENT_LISTS: ResourceListConfig[] = [
         useAction: asMutationHook(useDisableSlaPolicyMutation),
         buildArg: (row) => String(row.policyId ?? row.id),
         confirm: (row) =>
-          `Disable SLA policy "${row.name}"? Assigned tenants will lose these targets.`,
+          `Disable SLA policy "${row.name}"? Assigned organizations will lose these targets.`,
         successMessage: "Policy disabled.",
         show: (row) => String(row.status ?? "").toUpperCase() === "ENABLED",
       },
@@ -155,14 +179,55 @@ export const SLA_MANAGEMENT_LISTS: ResourceListConfig[] = [
       title: "Create Escalation Rule",
       fields: [
         { key: "name", label: "Name", type: "text", required: true },
-        { key: "trigger", label: "Trigger", type: "text" },
+        {
+          key: "slaPolicyId",
+          label: "SLA Policy (optional)",
+          type: "select",
+          optionsSource: "sla-policies",
+        },
+        {
+          key: "trigger",
+          label: "Trigger",
+          type: "select",
+          required: true,
+          options: [
+            { value: "RESPONSE", label: "Response" },
+            { value: "RESOLUTION", label: "Resolution" },
+          ],
+        },
         {
           key: "thresholdMinutes",
           label: "Threshold (minutes)",
           type: "number",
+          required: true,
+          placeholder: "15",
+        },
+        {
+          key: "actions",
+          label: "Actions (JSON)",
+          type: "json",
+          jsonShape: "any",
+          required: true,
+          placeholder: '{"notifyRoles":["platform-owner"]}',
+        },
+        {
+          key: "isEnabled",
+          label: "Enabled",
+          type: "boolean",
+          defaultValue: true,
+        },
+        {
+          key: "sortOrder",
+          label: "Sort Order",
+          type: "number",
+          defaultValue: 0,
         },
       ],
       useCreate: asMutationHook(useCreateEscalationRuleMutation),
+      buildBody: (values) => ({
+        ...values,
+        actions: JSON.parse(String(values.actions)),
+      }),
     },
     stats: [
       {

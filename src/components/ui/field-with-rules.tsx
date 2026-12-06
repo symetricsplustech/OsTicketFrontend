@@ -2,12 +2,14 @@ import React from "react";
 import { cn } from "@utils/cn";
 import { Input, Select, Textarea, Label } from "@components/common/ui";
 
-interface FieldWithRulesProps {
+type FieldValue = string | number | boolean | null | undefined;
+
+interface FieldWithRulesProps<Value extends FieldValue = FieldValue> {
   name: string;
   label: string;
   type: "text" | "textarea" | "select" | "checkbox" | "date";
-  value?: any;
-  onChange?: (value: any) => void;
+  value?: Value;
+  onChange?: (value: Value) => void;
   disabled?: boolean;
   readOnly?: boolean;
   hidden?: boolean;
@@ -19,10 +21,10 @@ interface FieldWithRulesProps {
     minValue?: number;
     maxValue?: number;
   };
-  options?: { value: any; label: string }[];
+  options?: { value: string | number; label: string }[];
 }
 
-export function FieldWithRules({
+export function FieldWithRules<Value extends FieldValue = FieldValue>({
   name,
   label,
   type,
@@ -34,7 +36,7 @@ export function FieldWithRules({
   required = false,
   validation,
   options,
-}: FieldWithRulesProps) {
+}: FieldWithRulesProps<Value>) {
   if (hidden) {
     return null;
   }
@@ -50,10 +52,10 @@ export function FieldWithRules({
       return (
         <Input
           id={name}
-          value={value as string}
-          onChange={(e) => onChange?.(e.target.value)}
+          value={String(value ?? "")}
+          onChange={(e) => onChange?.(e.target.value as unknown as Value)}
           disabled={disabled || readOnly}
-          placeholder={required ? undefined : "Enter " + label.lowercase()}
+          placeholder={required ? undefined : `Enter ${label.toLowerCase()}`}
         />
       );
     }
@@ -61,10 +63,10 @@ export function FieldWithRules({
       return (
         <Textarea
           id={name}
-          value={value as string}
-          onChange={(e) => onChange?.(e.target.value)}
+          value={String(value ?? "")}
+          onChange={(e) => onChange?.(e.target.value as unknown as Value)}
           disabled={disabled || readOnly}
-          placeholder={required ? undefined : "Enter " + label.lowercase()}
+          placeholder={required ? undefined : `Enter ${label.toLowerCase()}`}
         />
       );
     }
@@ -84,8 +86,8 @@ export function FieldWithRules({
         <input
           type="checkbox"
           id={name}
-          checked={value}
-          onChange={(e) => onChange?.(e.target.checked)}
+          checked={Boolean(value)}
+          onChange={(e) => onChange?.(e.target.checked as unknown as Value)}
           disabled={disabled || readOnly}
         />
       );
@@ -95,8 +97,8 @@ export function FieldWithRules({
         <input
           type="date"
           id={name}
-          value={value as string}
-          onChange={(e) => onChange?.(e.target.value)}
+          value={String(value ?? "")}
+          onChange={(e) => onChange?.(e.target.value as unknown as Value)}
           disabled={disabled || readOnly}
         />
       );

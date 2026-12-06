@@ -1,15 +1,14 @@
-import type { ResourceListConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook, asMutationHook } from "@/screens/saas-admin/components/resource/types";
+import type { ResourceListConfig } from "@components/common/resource/types";
+import { asQueryHook, asMutationHook } from "@components/common/resource/types";
 import {
   useListUsersQuery,
-  useInviteUserMutation,
   useActivateUserMutation,
   useSuspendUserMutation,
   useDeactivateUserMutation,
   useListInvitationsQuery,
   useRevokeInvitationMutation,
   useListAuditEventsQuery,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import { usersColumns, statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
@@ -39,6 +38,7 @@ export const usersConfigs: ResourceListConfig[] = [
     path: USERS_PATH,
     title: "All Users",
     description: "Manage employees and access across your organization.",
+    readPermission: "users.read",
     sectionLabel: "Organization & Users",
     rowId: "id",
     columns: usersColumns,
@@ -68,6 +68,7 @@ export const usersConfigs: ResourceListConfig[] = [
     actions: [
       {
         label: "Activate",
+        permission: "users.activate",
         useAction: asMutationHook(useActivateUserMutation),
         buildArg: (row: any) => row.id,
         show: (row: any) => row.status !== "ACTIVE",
@@ -75,6 +76,7 @@ export const usersConfigs: ResourceListConfig[] = [
       },
       {
         label: "Suspend",
+        permission: "users.suspend",
         variant: "danger",
         useAction: asMutationHook(useSuspendUserMutation),
         buildArg: (row: any) => ({ userId: row.id }),
@@ -84,6 +86,7 @@ export const usersConfigs: ResourceListConfig[] = [
       },
       {
         label: "Deactivate",
+        permission: "users.deactivate",
         variant: "danger",
         useAction: asMutationHook(useDeactivateUserMutation),
         buildArg: (row: any) => ({ userId: row.id }),
@@ -92,34 +95,12 @@ export const usersConfigs: ResourceListConfig[] = [
         successMessage: (row: any) => `${row.email} deactivated`,
       },
     ],
-    create: {
-      title: "Invite User",
-      description: "Send an invitation to join your organization.",
-      fields: [
-        { key: "email", label: "Email", type: "text", required: true },
-        { key: "firstName", label: "First name", type: "text", required: true },
-        { key: "lastName", label: "Last name", type: "text", required: true },
-        {
-          key: "roleIds",
-          label: "Role IDs (comma-separated)",
-          type: "text",
-          placeholder: "e.g. role_1,role_2",
-        },
-      ],
-      useCreate: asMutationHook(useInviteUserMutation),
-      buildBody: (values: Record<string, unknown>) => ({
-        email: values.email,
-        firstName: values.firstName,
-        lastName: values.lastName,
-        roleIds: typeof values.roleIds === "string" ? values.roleIds.split(",").map(s => s.trim()).filter(Boolean) : [],
-      }),
-      successMessage: "Invitation sent",
-    },
   },
   {
     path: INVITES_PATH,
     title: "Pending Invitations",
     description: "Invitations that have not yet been accepted",
+    readPermission: "users.read",
     sectionLabel: "Organization & Users",
     rowId: "id",
     columns: inviteColumns,
@@ -149,6 +130,7 @@ export const usersConfigs: ResourceListConfig[] = [
     actions: [
       {
         label: "Revoke",
+        permission: "users.invite",
         variant: "danger",
         useAction: asMutationHook(useRevokeInvitationMutation),
         buildArg: (row: any) => row.id,
@@ -162,6 +144,7 @@ export const usersConfigs: ResourceListConfig[] = [
     path: ACTIVITY_PATH,
     title: "User Login and Activity History",
     description: "Audit trail of user actions and sign-ins",
+    readPermission: "audit.read",
     sectionLabel: "Organization & Users",
     rowId: "id",
     columns: activityColumns,

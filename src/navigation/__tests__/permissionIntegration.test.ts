@@ -4,8 +4,9 @@ import {
   canViewOrganizationAdminItem,
   firstAccessibleOrganizationAdminPath,
   ORGANIZATION_ADMIN_NAVIGATION,
-  TENANT_READ_PERMISSIONS,
+  ORGANIZATION_READ_PERMISSIONS,
 } from "@/navigation/organizationAdminNavigation";
+import { resolveNavigation } from "@/navigation/resolveNavigation";
 import {
   canAccessSaasAdmin,
   canViewSaasAdminItem,
@@ -15,8 +16,8 @@ import {
 import { canAny, matchesGrant } from "@services/authorization/permissions";
 
 describe("Permission integration - org admin + saas admin", () => {
-  // Simulate a tenant admin with limited permissions (e.g., only incidents and problems)
-  const LIMITED_TENANT_ADMIN = [
+  // Simulate a organization admin with limited permissions (e.g., only incidents and problems)
+  const LIMITED_ORGANIZATION_ADMIN = [
     "dashboard.read",
     "organization.read",
     "users.read",
@@ -27,14 +28,14 @@ describe("Permission integration - org admin + saas admin", () => {
     "known_errors.read",
   ];
 
-  // Simulate a tenant admin with full permissions
-  const FULL_TENANT_ADMIN = [...TENANT_READ_PERMISSIONS];
+  // Simulate a organization admin with full permissions
+  const FULL_ORGANIZATION_ADMIN = [...ORGANIZATION_READ_PERMISSIONS];
 
-  // Simulate a SaaS admin with only tenant management
-  const SAAS_TENANT_MANAGER = [
+  // Simulate a SaaS admin with only organization management
+  const SAAS_ORGANIZATION_MANAGER = [
     "admin.dashboard.read",
-    "admin.tenants.read",
-    "admin.tenants.manage",
+    "admin.organizations.read",
+    "admin.organizations.manage",
   ];
 
   // Simulate a SaaS admin with staff management
@@ -85,80 +86,80 @@ describe("Permission integration - org admin + saas admin", () => {
     "requests.create",
   ];
 
-  describe("Tenant (Organization Admin) permissions", () => {
-    it("limited tenant admin can access org admin surface", () => {
-      expect(canAccessOrganizationAdmin(LIMITED_TENANT_ADMIN)).toBe(true);
+  describe("Organization (Organization Admin) permissions", () => {
+    it("limited organization admin can access org admin surface", () => {
+      expect(canAccessOrganizationAdmin(LIMITED_ORGANIZATION_ADMIN)).toBe(true);
     });
 
-    it("limited tenant admin sees dashboard", () => {
+    it("limited organization admin sees dashboard", () => {
       const dashboardSection = ORGANIZATION_ADMIN_NAVIGATION.find(
         (s) => s.key === "dashboard",
       );
       expect(dashboardSection).toBeDefined();
-      expect(canViewOrganizationAdminItem(LIMITED_TENANT_ADMIN, dashboardSection!.items[0])).toBe(
+      expect(canViewOrganizationAdminItem(LIMITED_ORGANIZATION_ADMIN, dashboardSection!.items[0])).toBe(
         true,
       );
     });
 
-    it("limited tenant admin sees incidents section", () => {
+    it("limited organization admin sees incidents section", () => {
       const incidentSection = ORGANIZATION_ADMIN_NAVIGATION.find(
         (s) => s.key === "incident-management",
       );
       expect(incidentSection).toBeDefined();
-      expect(canViewOrganizationAdminItem(LIMITED_TENANT_ADMIN, incidentSection!.items[0])).toBe(
+      expect(canViewOrganizationAdminItem(LIMITED_ORGANIZATION_ADMIN, incidentSection!.items[0])).toBe(
         true,
       );
     });
 
-    it("limited tenant admin sees problems section", () => {
+    it("limited organization admin sees problems section", () => {
       const problemSection = ORGANIZATION_ADMIN_NAVIGATION.find(
         (s) => s.key === "problem-management",
       );
       expect(problemSection).toBeDefined();
-      expect(canViewOrganizationAdminItem(LIMITED_TENANT_ADMIN, problemSection!.items[0])).toBe(
+      expect(canViewOrganizationAdminItem(LIMITED_ORGANIZATION_ADMIN, problemSection!.items[0])).toBe(
         true,
       );
     });
 
-    it("limited tenant admin does NOT see change management (missing changes.read)", () => {
+    it("limited organization admin does NOT see change management (missing changes.read)", () => {
       const changeSection = ORGANIZATION_ADMIN_NAVIGATION.find(
         (s) => s.key === "change-management",
       );
       expect(changeSection).toBeDefined();
       expect(
-        canViewOrganizationAdminItem(LIMITED_TENANT_ADMIN, changeSection!.items[0]),
+        canViewOrganizationAdminItem(LIMITED_ORGANIZATION_ADMIN, changeSection!.items[0]),
       ).toBe(false);
     });
 
-    it("limited tenant admin does NOT see customers section (missing customers.read)", () => {
+    it("limited organization admin does NOT see customers section (missing customers.read)", () => {
       const customersSection = ORGANIZATION_ADMIN_NAVIGATION.find(
         (s) => s.key === "customers",
       );
       expect(customersSection).toBeDefined();
       expect(
-        canViewOrganizationAdminItem(LIMITED_TENANT_ADMIN, customersSection!.items[0]),
+        canViewOrganizationAdminItem(LIMITED_ORGANIZATION_ADMIN, customersSection!.items[0]),
       ).toBe(false);
     });
 
-    it("limited tenant admin does NOT see CMDB (missing cmdb.read)", () => {
+    it("limited organization admin does NOT see CMDB (missing cmdb.read)", () => {
       const cmdbSection = ORGANIZATION_ADMIN_NAVIGATION.find(
         (s) => s.key === "cmdb-assets",
       );
       expect(cmdbSection).toBeDefined();
       expect(
-        canViewOrganizationAdminItem(LIMITED_TENANT_ADMIN, cmdbSection!.items[0]),
+        canViewOrganizationAdminItem(LIMITED_ORGANIZATION_ADMIN, cmdbSection!.items[0]),
       ).toBe(false);
     });
 
-    it("full tenant admin sees all sections", () => {
+    it("full organization admin sees all sections", () => {
       const visibleSections = ORGANIZATION_ADMIN_NAVIGATION.filter((section) =>
-        canViewOrganizationAdminItem(FULL_TENANT_ADMIN, section.items[0]),
+        canViewOrganizationAdminItem(FULL_ORGANIZATION_ADMIN, section.items[0]),
       );
       expect(visibleSections.length).toBe(ORGANIZATION_ADMIN_NAVIGATION.length);
     });
 
     it("firstAccessibleOrganizationAdminPath returns dashboard for limited admin", () => {
-      const path = firstAccessibleOrganizationAdminPath(LIMITED_TENANT_ADMIN);
+      const path = firstAccessibleOrganizationAdminPath(LIMITED_ORGANIZATION_ADMIN);
       expect(path).toBe("/organization/dashboard/organization-overview");
     });
 
@@ -169,22 +170,22 @@ describe("Permission integration - org admin + saas admin", () => {
   });
 
   describe("SaaS Admin permissions", () => {
-    it("SaaS tenant manager can access saas admin surface", () => {
-      expect(canAccessSaasAdmin(SAAS_TENANT_MANAGER)).toBe(true);
+    it("SaaS organization manager can access saas admin surface", () => {
+      expect(canAccessSaasAdmin(SAAS_ORGANIZATION_MANAGER)).toBe(true);
     });
 
-    it("SaaS tenant manager sees dashboard and tenants", () => {
+    it("SaaS organization manager sees dashboard and organizations", () => {
       const visible: string[] = [];
       for (const section of SAAS_ADMIN_NAVIGATION) {
         for (const item of section.items) {
           if (item.hidden) continue;
-          if (canViewSaasAdminItem(SAAS_TENANT_MANAGER, section, item))
+          if (canViewSaasAdminItem(SAAS_ORGANIZATION_MANAGER, section, item))
             visible.push(`${section.key}/${item.key}`);
         }
       }
       expect(visible).toContain("dashboard/overview");
-      expect(visible).toContain("tenants/all-tenants");
-      expect(visible).toContain("tenants/tenant-status");
+      expect(visible).toContain("organizations/all-organizations");
+      expect(visible).toContain("organizations/organization-status");
       expect(visible).not.toContain("staff-management/all-staff");
     });
 
@@ -200,7 +201,7 @@ describe("Permission integration - org admin + saas admin", () => {
       // Staff management items use keys: all-staff, roles-management, permissions-management
       expect(visible).toContain("staff-management/all-staff");
       expect(visible).toContain("staff-management/roles-management");
-      expect(visible).not.toContain("tenants/all-tenants");
+      expect(visible).not.toContain("organizations/all-organizations");
     });
 
     it("Platform owner sees everything", () => {
@@ -216,7 +217,7 @@ describe("Permission integration - org admin + saas admin", () => {
     });
 
     it("firstAccessibleSaasAdminPath picks correct first item", () => {
-      expect(firstAccessibleSaasAdminPath(SAAS_TENANT_MANAGER)).toBe(
+      expect(firstAccessibleSaasAdminPath(SAAS_ORGANIZATION_MANAGER)).toBe(
         "/saas-admin/dashboard/overview",
       );
       // Staff manager has dashboard.read, so dashboard/overview comes first in nav order
@@ -232,14 +233,14 @@ describe("Permission integration - org admin + saas admin", () => {
 
   describe("Cross-surface isolation", () => {
     it("SaaS admin permissions do not grant org admin access", () => {
-      expect(canAccessOrganizationAdmin(SAAS_TENANT_MANAGER)).toBe(false);
+      expect(canAccessOrganizationAdmin(SAAS_ORGANIZATION_MANAGER)).toBe(false);
       expect(canAccessOrganizationAdmin(SAAS_STAFF_MANAGER)).toBe(false);
       expect(canAccessOrganizationAdmin(PLATFORM_OWNER)).toBe(true);
     });
 
-    it("Tenant admin permissions do not grant SaaS admin access", () => {
-      expect(canAccessSaasAdmin(LIMITED_TENANT_ADMIN)).toBe(false);
-      expect(canAccessSaasAdmin(FULL_TENANT_ADMIN)).toBe(false);
+    it("Organization admin permissions do not grant SaaS admin access", () => {
+      expect(canAccessSaasAdmin(LIMITED_ORGANIZATION_ADMIN)).toBe(false);
+      expect(canAccessSaasAdmin(FULL_ORGANIZATION_ADMIN)).toBe(false);
     });
   });
 
@@ -297,16 +298,16 @@ describe("Permission integration - org admin + saas admin", () => {
 
     it("Operations Employee can triage and assign incidents", () => {
       expect(
-        canAny(LIMITED_TENANT_ADMIN, ["incidents.read"]),
+        canAny(LIMITED_ORGANIZATION_ADMIN, ["incidents.read"]),
       ).toBe(true);
       expect(
-        canAny(LIMITED_TENANT_ADMIN, ["incident_configuration.read"]),
+        canAny(LIMITED_ORGANIZATION_ADMIN, ["incident_configuration.read"]),
       ).toBe(true);
       expect(
-        canAny(LIMITED_TENANT_ADMIN, ["service_desk.*"]),
+        canAny(LIMITED_ORGANIZATION_ADMIN, ["service_desk.*"]),
       ).toBe(false);
       expect(
-        canAny(LIMITED_TENANT_ADMIN, ["field_jobs.complete"]),
+        canAny(LIMITED_ORGANIZATION_ADMIN, ["field_jobs.complete"]),
       ).toBe(false);
     });
 
@@ -320,7 +321,35 @@ describe("Permission integration - org admin + saas admin", () => {
       expect(
         canAny(PLATFORM_OWNER, ["system.*"]),
       ).toBe(true);
-      expect(canAccessOrganizationAdmin(FULL_TENANT_ADMIN)).toBe(true);
+      expect(canAccessOrganizationAdmin(FULL_ORGANIZATION_ADMIN)).toBe(true);
+    });
+  });
+
+  describe("Instance workspace permission mapping", () => {
+    it("renders admin destinations using backend organization-catalog grants", () => {
+      const visibleKeys = resolveNavigation(
+        ORGANIZATION_READ_PERMISSIONS,
+        "organization-1",
+      ).flatMap((area) => area.items.map((item) => item.key));
+
+      expect(visibleKeys).toEqual(
+        expect.arrayContaining([
+          "organization",
+          "users",
+          "roles",
+          "preferences",
+          "audit",
+        ]),
+      );
+    });
+
+    it("does not render role administration without role-read grants", () => {
+      const visibleKeys = resolveNavigation(["users.read"], "organization-1")
+        .flatMap((area) => area.items)
+        .map((item) => item.key);
+
+      expect(visibleKeys).toContain("users");
+      expect(visibleKeys).not.toContain("roles");
     });
   });
 

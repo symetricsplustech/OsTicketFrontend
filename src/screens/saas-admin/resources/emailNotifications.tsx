@@ -37,9 +37,22 @@ const SECTION = "Email & Notifications";
 
 const PROVIDER_TYPES = [
   { value: "SMTP", label: "SMTP" },
-  { value: "SES", label: "Amazon SES" },
-  { value: "MAILGUN", label: "Mailgun" },
   { value: "SENDGRID", label: "SendGrid" },
+  { value: "MAILGUN", label: "Mailgun" },
+  { value: "RESEND", label: "Resend" },
+  { value: "POSTMARK", label: "Postmark" },
+];
+
+const EMAIL_CHANNELS = [
+  { value: "EMAIL", label: "Email" },
+  { value: "IN_APP", label: "In-app" },
+  { value: "SMS", label: "SMS" },
+];
+
+const EMAIL_TEMPLATE_STATUSES = [
+  { value: "DRAFT", label: "Draft" },
+  { value: "ENABLED", label: "Enabled" },
+  { value: "DISABLED", label: "Disabled" },
 ];
 
 const DELIVERY_STATUS = [
@@ -85,6 +98,7 @@ export const EMAIL_NOTIFICATION_LISTS: ResourceListConfig[] = [
     create: {
       title: "Add Email Provider",
       fields: [
+        { key: "key", label: "Key", type: "text", required: true },
         { key: "name", label: "Name", type: "text", required: true },
         {
           key: "providerType",
@@ -96,8 +110,28 @@ export const EMAIL_NOTIFICATION_LISTS: ResourceListConfig[] = [
         { key: "fromEmail", label: "From Email", type: "text", required: true },
         { key: "fromName", label: "From Name", type: "text" },
         { key: "replyTo", label: "Reply To", type: "text" },
+        {
+          key: "config",
+          label: "Provider Configuration (JSON)",
+          type: "json",
+          jsonShape: "object",
+          required: true,
+          placeholder: '{"host":"smtp.example.com","port":587}',
+          help:
+            "Include credentials only in the provider-specific fields. The backend encrypts stored provider configuration.",
+        },
+        {
+          key: "isDefault",
+          label: "Default Provider",
+          type: "boolean",
+          defaultValue: false,
+        },
       ],
       useCreate: asMutationHook(useCreateEmailProviderMutation),
+      buildBody: (values) => ({
+        ...values,
+        config: JSON.parse(String(values.config)),
+      }),
       successMessage: "Email provider added.",
     },
     actions: [
@@ -115,7 +149,14 @@ export const EMAIL_NOTIFICATION_LISTS: ResourceListConfig[] = [
         label: "Send Test",
         icon: <Send className="h-3.5 w-3.5" />,
         useAction: asMutationHook(useTestEmailProviderMutation),
-        buildArg: (row) => ({ providerId: String(row.providerId ?? row.id) }),
+        promptFor: {
+          label: "Send test email to",
+          required: true,
+        },
+        buildArg: (row, input) => ({
+          providerId: String(row.providerId ?? row.id),
+          body: { to: input ?? "" },
+        }),
         successMessage: "Test email dispatched.",
         show: (row) => String(row.status ?? "").toUpperCase() === "ACTIVE",
       },
@@ -188,10 +229,65 @@ export const EMAIL_NOTIFICATION_LISTS: ResourceListConfig[] = [
       fields: [
         { key: "key", label: "Key", type: "text", required: true },
         { key: "name", label: "Name", type: "text", required: true },
-        { key: "channel", label: "Channel", type: "text" },
-        { key: "subject", label: "Subject", type: "text" },
+        {
+          key: "description",
+          label: "Description",
+          type: "textarea",
+        },
+        {
+          key: "channel",
+          label: "Channel",
+          type: "select",
+          options: EMAIL_CHANNELS,
+          defaultValue: "EMAIL",
+        },
+        {
+          key: "subject",
+          label: "Subject",
+          type: "text",
+          required: true,
+        },
+        {
+          key: "body",
+          label: "Body",
+          type: "textarea",
+          required: true,
+          placeholder: "Hello {{requesterName}}, ...",
+        },
+        {
+          key: "bodyFormat",
+          label: "Body Format",
+          type: "select",
+          options: [
+            { value: "HTML", label: "HTML" },
+            { value: "TEXT", label: "Plain text" },
+          ],
+          defaultValue: "HTML",
+        },
+        {
+          key: "variables",
+          label: "Variables (JSON array)",
+          type: "json",
+          jsonShape: "array",
+          allowEmptyJson: true,
+          placeholder:
+            '[{"name":"requesterName","description":"The requester name","required":true}]',
+        },
+        {
+          key: "status",
+          label: "Status",
+          type: "select",
+          options: EMAIL_TEMPLATE_STATUSES,
+          defaultValue: "DRAFT",
+        },
       ],
       useCreate: asMutationHook(useCreateEmailTemplateMutation),
+      buildBody: (values) => ({
+        ...values,
+        ...(typeof values.variables === "string" && values.variables.trim()
+          ? { variables: JSON.parse(values.variables) }
+          : {}),
+      }),
     },
     actions: [
       {
@@ -264,11 +360,63 @@ export const EMAIL_NOTIFICATION_LISTS: ResourceListConfig[] = [
       title: "Create Notification Rule",
       fields: [
         { key: "name", label: "Name", type: "text", required: true },
-        { key: "eventKey", label: "Event Key", type: "text" },
-        { key: "channel", label: "Channel", type: "text" },
-        { key: "priority", label: "Priority", type: "number" },
+        {
+          key: "eventKey",
+          label: "Event Key",
+          type: "text",
+          required: true,
+        },
+        {
+          key: "channel",
+          label: "Channel",
+          type: "select",
+          options: EMAIL_CHANNELS,
+          defaultValue: "EMAIL",
+        },
+        {
+          key: "templateId",
+          label: "Email Template",
+          type: "select",
+          optionsSource: "email-templates",
+        },
+        {
+          key: "recipients",
+          label: "Recipients (JSON)",
+          type: "json",
+          jsonShape: "object",
+          required: true,
+          placeholder: '{"roles":["support-agent"],"includeRequester":true}',
+          help:
+            "Choose at least one recipient using roles, email addresses, or includeRequester.",
+        },
+        {
+          key: "conditions",
+          label: "Conditions (JSON)",
+          type: "json",
+          jsonShape: "object",
+          allowEmptyJson: true,
+        },
+        {
+          key: "priority",
+          label: "Priority",
+          type: "number",
+          defaultValue: 100,
+        },
+        {
+          key: "isEnabled",
+          label: "Enabled",
+          type: "boolean",
+          defaultValue: true,
+        },
       ],
       useCreate: asMutationHook(useCreateNotificationRuleMutation),
+      buildBody: (values) => ({
+        ...values,
+        recipients: JSON.parse(String(values.recipients)),
+        ...(typeof values.conditions === "string" && values.conditions.trim()
+          ? { conditions: JSON.parse(values.conditions) }
+          : {}),
+      }),
     },
     actions: [
       {

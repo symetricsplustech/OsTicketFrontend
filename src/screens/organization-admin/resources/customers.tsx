@@ -1,6 +1,6 @@
-import type { ResourceListConfig } from "@/screens/saas-admin/components/resource/types";
-import { asQueryHook } from "@/screens/saas-admin/components/resource/types";
-import { useListCustomersQuery } from "@services/tenantadmin";
+import type { ResourceListConfig } from "@components/common/resource/types";
+import { asQueryHook } from "@components/common/resource/types";
+import { useListCustomersQuery } from "@services/organizationadmin";
 import { statusColumn } from "./columns";
 import type { Column } from "@/screens/saas-admin/components/ui/DataTable";
 
@@ -19,6 +19,7 @@ export const customersConfigs: ResourceListConfig[] = [
     path: CUSTOMERS_DIR_PATH,
     title: "Customer Directory",
     description: "Manage customers, contacts, sites and portal access",
+    readPermission: "customers.read",
     sectionLabel: "Customers & Customer Contacts",
     rowId: "id",
     columns: customersColumns,

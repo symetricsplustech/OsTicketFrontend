@@ -6,6 +6,10 @@ import type {
 } from "@reduxjs/toolkit/query";
 import { TokenStore } from "@services/auth/tokenStore";
 import { logout } from "@services/auth/authSlice";
+import {
+  requestMfaStepUp,
+  type MfaStepUpAction,
+} from "@services/auth/mfaStepUp";
 
 /**
  * Base URL for the shared backend API.
@@ -80,6 +84,10 @@ export type AuthBaseQuery = BaseQueryFn<
  */
 const CREDENTIAL_URLS = [
   "/auth/login",
+  "/auth/register",
+  "/auth/organization-registration",
+  "/auth/verify-email",
+  "/auth/resend-verification",
   "/auth/refresh",
   "/auth/mfa/verify",
   "/auth/invitation/accept",
@@ -97,6 +105,10 @@ function requestUrl(args: string | FetchArgs): string {
  * `POST /auth/refresh` runs and all callers await its outcome.
  */
 let refreshInFlight: Promise<boolean> | null = null;
+const stepUpTokens = new Map<
+  MfaStepUpAction,
+  { token: string; accessToken: string; expiresAt: number }
+>();
 
 async function refreshSession(): Promise<boolean> {
   const refreshToken = TokenStore.getRefresh();
@@ -139,6 +151,78 @@ export const baseQueryWithAuth: AuthBaseQuery = async (
   extraOptions,
 ) => {
   let result = await rawBaseQuery(args, api, extraOptions);
+  const retryWithStepUp = async (initial: typeof result) => {
+    const responseBody = initial.error?.data as
+      | { error?: { code?: string; meta?: { action?: string } } }
+      | undefined;
+    const action = responseBody?.error?.meta?.action;
+    if (
+      initial.error?.status !== 403 ||
+      responseBody?.error?.code !== "MFA_STEP_UP_REQUIRED" ||
+      !action ||
+      ![
+        "organization.create",
+        "organization.impersonate",
+        "organization.suspend",
+        "organization.archive",
+        "organization.reactivate",
+        "user.deactivate",
+        "user.suspend",
+        "role.assign",
+        "permission.grant",
+        "access-policy.manage",
+      ].includes(action)
+    ) {
+      return initial;
+    }
+
+    const typedAction = action as MfaStepUpAction;
+    const accessToken = TokenStore.get();
+    const cached = stepUpTokens.get(typedAction);
+    let stepUpToken =
+      cached &&
+      cached.accessToken === accessToken &&
+      cached.expiresAt > Date.now()
+        ? cached.token
+        : undefined;
+    if (!stepUpToken) {
+      try {
+        stepUpToken = await requestMfaStepUp(typedAction);
+        if (accessToken) {
+          stepUpTokens.set(typedAction, {
+            token: stepUpToken,
+            accessToken,
+            expiresAt: Date.now() + 4 * 60 * 1000,
+          });
+        }
+      } catch {
+        return initial;
+      }
+    }
+
+    const fetchArgs: FetchArgs =
+      typeof args === "string" ? { url: args } : { ...args };
+    const headers = new Headers();
+    const initialHeaders = fetchArgs.headers;
+    if (initialHeaders instanceof Headers) {
+      initialHeaders.forEach((value, key) => headers.set(key, value));
+    } else if (Array.isArray(initialHeaders)) {
+      for (const entry of initialHeaders) {
+        if (typeof entry[0] === "string" && typeof entry[1] === "string") {
+          headers.set(entry[0], entry[1]);
+        }
+      }
+    } else if (initialHeaders) {
+      for (const [key, value] of Object.entries(initialHeaders)) {
+        if (typeof value === "string") headers.set(key, value);
+      }
+    }
+    headers.set("x-mfa-step-up", stepUpToken);
+    fetchArgs.headers = headers;
+    return rawBaseQuery(fetchArgs, api, extraOptions);
+  };
+  result = await retryWithStepUp(result);
+
   if (result.error?.status !== 401) return result;
   if (CREDENTIAL_URLS.some((path) => requestUrl(args).startsWith(path))) {
     return result;
@@ -154,6 +238,7 @@ export const baseQueryWithAuth: AuthBaseQuery = async (
   }
 
   result = await rawBaseQuery(args, api, extraOptions);
+  result = await retryWithStepUp(result);
   if (result.error?.status === 401) api.dispatch(logout());
   return result;
 };

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, LogOut, Menu, Search, X } from "lucide-react";
+import { skipToken } from "@reduxjs/toolkit/query";
 import {
   logout,
   selectAuth,
@@ -8,6 +9,9 @@ import {
 } from "@services/auth/authSlice";
 import { useAppDispatch, useAppSelector } from "@store/hooks";
 import { cn } from "@utils/cn";
+import { useCan } from "@services/authorization/permissions";
+import { useGetBrandingSettingsQuery } from "@services/saasadmin";
+import { applyBrandColor } from "@utils/theme";
 import {
   canViewSaasAdminItem,
   SAAS_ADMIN_NAVIGATION,
@@ -28,6 +32,29 @@ export function SaasAdminSidebar({
   const location = useLocation();
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const canReadSettings = useCan("admin.settings.read");
+  const branding = useGetBrandingSettingsQuery(
+    canReadSettings ? undefined : skipToken,
+  );
+  const brandingData = branding.data?.data;
+  const platformName =
+    typeof brandingData?.platformName === "string"
+      ? brandingData.platformName
+      : "SaaS Admin";
+  const logoUrl =
+    typeof brandingData?.logoUrl === "string" && brandingData.logoUrl
+      ? brandingData.logoUrl
+      : undefined;
+
+  useEffect(
+    () =>
+      applyBrandColor(
+        typeof brandingData?.primaryColor === "string"
+          ? brandingData.primaryColor
+          : undefined,
+      ),
+    [brandingData?.primaryColor],
+  );
 
   const searching = query.trim().length > 0;
 
@@ -70,12 +97,20 @@ export function SaasAdminSidebar({
       )}
     >
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 px-4">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-600 text-sm font-bold text-white">
-          SA
-        </span>
+        {logoUrl ? (
+          <img
+            src={logoUrl}
+            alt=""
+            className="h-9 w-9 shrink-0 rounded-lg object-contain"
+          />
+        ) : (
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-600 text-sm font-bold text-white">
+            {platformName.slice(0, 2).toUpperCase()}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-slate-900">
-            SaaS Admin
+            {platformName}
           </p>
           <p className="truncate text-xs text-slate-500">
             Platform Control Plane
@@ -153,7 +188,7 @@ export function SaasAdminSidebar({
         <button
           type="button"
           onClick={handleSignOut}
-          className="mt-1 flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-slate-600 hover:bg-slate-100"
+          className="mt-1 flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-slate-600 hover:bg-slate-100 md:hidden"
         >
           <LogOut className="h-4 w-4" />
           Sign out

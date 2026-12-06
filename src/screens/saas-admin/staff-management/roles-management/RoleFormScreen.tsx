@@ -11,15 +11,18 @@ import {
 } from "@components/common/ui";
 import { useUnsavedChanges } from "@hooks/useUnsavedChanges";
 import { apiErrorMessage } from "@services/http";
+import { useAppSelector } from "@store/hooks";
+import { selectPermissions } from "@services/auth/authSlice";
+import { matchesPermissions } from "@services/authorization/permissions";
 import {
   useCreateRoleMutation,
   useUpdateRoleMutation,
   useGetRoleQuery,
   useGetRolePermissionsQuery,
-  useSetRolePermissionsMutation,
-  usePermissionGroupsQuery,
+  useRolePermissionCatalogQuery,
 } from "@services/saasadmin";
 import type { ApiRecord } from "@services/saasadmin";
+import { useCan } from "@services/authorization/permissions";
 
 interface PermissionItem {
   code: string;
@@ -47,16 +50,16 @@ export function RoleFormScreen() {
   const { roleId } = useParams<{ roleId: string }>();
   const navigate = useNavigate();
   const isEdit = Boolean(roleId);
+  const canManageRoles = useCan("admin.roles.manage");
+  const actorPermissions = useAppSelector(selectPermissions);
 
   const roleQuery = useGetRoleQuery(roleId ?? "", { skip: !isEdit });
   const permissionsQuery = useGetRolePermissionsQuery(roleId ?? "", {
     skip: !isEdit,
   });
-  const groupsQuery = usePermissionGroupsQuery();
+  const permissionCatalogQuery = useRolePermissionCatalogQuery();
   const [createRole, { isLoading: creating }] = useCreateRoleMutation();
   const [updateRole, { isLoading: updating }] = useUpdateRoleMutation();
-  const [setRolePermissions, { isLoading: settingPerms }] =
-    useSetRolePermissionsMutation();
 
   const [key, setKey] = useState("");
   const [keyTouched, setKeyTouched] = useState(false);
@@ -83,16 +86,16 @@ export function RoleFormScreen() {
   }, [isEdit, loaded, role]);
 
   useEffect(() => {
-    const payload = permissionsQuery.data?.data as ApiRecord | undefined;
+    const payload = permissionsQuery.currentData?.data as ApiRecord | undefined;
     if (!isEdit || !payload) return;
     const codes = (payload.permissionCodes as string[] | undefined) ?? [];
     setOriginalCodes(codes);
     setSelected(new Set(codes));
-  }, [isEdit, permissionsQuery.data]);
+  }, [isEdit, permissionsQuery.currentData]);
 
   const groups: PermissionGroup[] = useMemo(
     () =>
-      ((groupsQuery.data?.data ?? []) as ApiRecord[]).map((group) => ({
+      ((permissionCatalogQuery.data?.data ?? []) as ApiRecord[]).map((group) => ({
         module: String(group.module ?? "Other"),
         items: ((group.items ?? []) as ApiRecord[]).map((item) => ({
           code: String(item.code ?? item.id),
@@ -101,7 +104,7 @@ export function RoleFormScreen() {
             typeof item.description === "string" ? item.description : "",
         })),
       })),
-    [groupsQuery.data],
+    [permissionCatalogQuery.data],
   );
 
   const permissionsDirty = useMemo(() => {
@@ -110,7 +113,8 @@ export function RoleFormScreen() {
     return originalCodes.some((code) => !selected.has(code));
   }, [isEdit, originalCodes, selected]);
 
-  const saving = creating || updating || settingPerms;
+  const saving = creating || updating;
+  const readOnly = !canManageRoles || isSystem;
 
   const formDirty = isEdit
     ? name.trim() !== String(role?.name ?? "") ||
@@ -137,22 +141,26 @@ export function RoleFormScreen() {
     .filter((group) => group.items.length > 0);
 
   const toggle = (code: string) => {
+    if (readOnly) return;
     setMessage(null);
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(code)) next.delete(code);
-      else next.add(code);
+      else if (matchesPermissions(actorPermissions, code)) next.add(code);
       return next;
     });
   };
 
   const toggleModule = (group: PermissionGroup, value: boolean) => {
+    if (readOnly) return;
     setMessage(null);
     setSelected((prev) => {
       const next = new Set(prev);
-      group.items.forEach((item) =>
-        value ? next.add(item.code) : next.delete(item.code),
-      );
+      group.items.forEach((item) => {
+        if (value && matchesPermissions(actorPermissions, item.code))
+          next.add(item.code);
+        else if (!value) next.delete(item.code);
+      });
       return next;
     });
   };
@@ -169,8 +177,10 @@ export function RoleFormScreen() {
     if (!name.trim()) next.name = "Role name is required";
     else if (name.trim().length < 2)
       next.name = "Role name must be at least 2 characters";
-    if (!isEdit && !key.trim()) next.key = "Role key is required";
-    else if (!isEdit && !KEY_PATTERN.test(key.trim()))
+    const keyChanged = !isEdit || key.trim() !== String(role?.key ?? "");
+    if (!isSystem && keyChanged && !key.trim())
+      next.key = "Role key is required";
+    else if (!isSystem && keyChanged && !KEY_PATTERN.test(key.trim()))
       next.key =
         "Key must be a lowercase slug (letters, numbers, single hyphens)";
     setErrors(next);
@@ -181,6 +191,14 @@ export function RoleFormScreen() {
     e.preventDefault();
     setMessage(null);
     setSaveError(null);
+    if (readOnly) {
+      setSaveError(
+        isSystem
+          ? "System roles are read-only."
+          : "You do not have permission to manage roles.",
+      );
+      return;
+    }
     if (!validate()) return;
     try {
       if (!isEdit) {
@@ -197,16 +215,11 @@ export function RoleFormScreen() {
       const body: ApiRecord = {
         name: name.trim(),
         description: description.trim() || null,
+        permissionCodes: Array.from(selected),
       };
       if (!isSystem && key.trim() !== String(role?.key ?? ""))
         body.key = key.trim();
       await updateRole({ roleId, body }).unwrap();
-      if (permissionsDirty) {
-        await setRolePermissions({
-          roleId,
-          body: { permissionCodes: Array.from(selected) },
-        }).unwrap();
-      }
       setMessage("Role saved.");
     } catch (err) {
       setSaveError(apiErrorMessage(err));
@@ -257,7 +270,10 @@ export function RoleFormScreen() {
     );
   }
 
-  if (groupsQuery.isError) {
+  if (
+    permissionCatalogQuery.isError ||
+    (isEdit && permissionsQuery.isError)
+  ) {
     return (
       <SaasAdminScreen
         title={isEdit ? "Edit Role" : "Create Role"}
@@ -274,7 +290,7 @@ export function RoleFormScreen() {
           { label: isEdit ? "Edit" : "Create" },
         ]}
       >
-        <ErrorState message="Could not load the permission catalog." />
+        <ErrorState message="Could not load the role or permission catalog." />
       </SaasAdminScreen>
     );
   }
@@ -295,7 +311,11 @@ export function RoleFormScreen() {
         { label: isEdit ? "Edit" : "Create" },
       ]}
       actions={
-        <Button onClick={handleSave} loading={saving}>
+        <Button
+          onClick={handleSave}
+          loading={saving}
+          disabled={readOnly || !formDirty}
+        >
           <Save className="h-4 w-4 mr-2" />{" "}
           {isEdit ? "Save Changes" : "Create Role"}
         </Button>
@@ -312,6 +332,13 @@ export function RoleFormScreen() {
             {saveError}
           </div>
         ) : null}
+        {readOnly ? (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            {isSystem
+              ? "System roles are protected and cannot be changed."
+              : "You have read-only access to role settings."}
+          </div>
+        ) : null}
 
         <section className="rounded-xl border border-slate-200 bg-white p-6">
           <h3 className="text-lg font-semibold text-slate-900 mb-4">Role</h3>
@@ -321,6 +348,7 @@ export function RoleFormScreen() {
                 id="role-name"
                 value={name}
                 onChange={(e) => handleNameChange(e.target.value)}
+                disabled={readOnly}
                 required
               />
               {errors.name ? (
@@ -336,7 +364,7 @@ export function RoleFormScreen() {
                   setKeyTouched(true);
                   setErrors((prev) => ({ ...prev, key: "" }));
                 }}
-                disabled={isSystem}
+                disabled={readOnly}
                 className={isSystem ? "bg-slate-100" : undefined}
               />
               {errors.key ? (
@@ -354,6 +382,7 @@ export function RoleFormScreen() {
               <Textarea
                 id="role-description"
                 value={description}
+                disabled={readOnly}
                 onChange={(e) => {
                   setDescription(e.target.value);
                   setMessage(null);
@@ -380,17 +409,27 @@ export function RoleFormScreen() {
               />
             </div>
           </div>
+          <p className="mb-4 text-xs text-slate-500">
+            You can grant only permissions you currently hold. Existing grants
+            can still be removed.
+          </p>
 
-          {groupsQuery.isLoading ? (
+          {permissionCatalogQuery.isLoading ||
+          (isEdit && permissionsQuery.isLoading) ? (
             <p className="text-sm text-slate-500">
               Loading permission catalog…
             </p>
           ) : (
             <div className="space-y-6">
               {visibleGroups.map((group) => {
-                const allSelected = group.items.every((item) =>
-                  selected.has(item.code),
+                const changeableItems = group.items.filter(
+                  (item) =>
+                    selected.has(item.code) ||
+                    matchesPermissions(actorPermissions, item.code),
                 );
+                const allSelected =
+                  changeableItems.length > 0 &&
+                  changeableItems.every((item) => selected.has(item.code));
                 return (
                   <div key={group.module}>
                     <div className="flex items-center justify-between mb-2">
@@ -402,6 +441,7 @@ export function RoleFormScreen() {
                           type="checkbox"
                           className="h-4 w-4"
                           checked={allSelected}
+                          disabled={readOnly || changeableItems.length === 0}
                           onChange={(e) =>
                             toggleModule(group, e.target.checked)
                           }
@@ -419,6 +459,11 @@ export function RoleFormScreen() {
                             type="checkbox"
                             className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                             checked={selected.has(item.code)}
+                            disabled={
+                              readOnly ||
+                              (!selected.has(item.code) &&
+                                !matchesPermissions(actorPermissions, item.code))
+                            }
                             onChange={() => toggle(item.code)}
                           />
                           <span className="text-sm">

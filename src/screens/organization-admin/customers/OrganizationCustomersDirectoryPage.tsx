@@ -9,7 +9,7 @@ import {
   useUpdateCustomerMutation,
   type Customer,
   type CustomerStatus,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import { CustomerFormModal } from "./customerForms";
 import {
   CustomerStatusBadge,

@@ -153,11 +153,50 @@ export const APPROVAL_MANAGEMENT_LISTS: ResourceListConfig[] = [
       title: "Create Approval Policy",
       fields: [
         { key: "name", label: "Name", type: "text", required: true },
-        { key: "actionScope", label: "Action Scope", type: "text" },
+        {
+          key: "actionScope",
+          label: "Action Scope",
+          type: "text",
+          required: true,
+          placeholder: "admin.organizations.suspend",
+        },
         { key: "description", label: "Description", type: "textarea" },
-        { key: "minApprovals", label: "Min Approvals", type: "number" },
+        {
+          key: "approverRoleIds",
+          label: "Approver Roles",
+          type: "multiselect",
+          optionsSource: "platform-roles",
+          required: true,
+          help: "Select one or more platform roles that may approve this action.",
+        },
+        {
+          key: "conditions",
+          label: "Conditions (JSON)",
+          type: "json",
+          jsonShape: "object",
+          allowEmptyJson: true,
+          placeholder: '{"resourceTypes":["organization"]}',
+        },
+        {
+          key: "minApprovals",
+          label: "Min Approvals",
+          type: "number",
+          defaultValue: 1,
+        },
+        {
+          key: "isEnabled",
+          label: "Enabled",
+          type: "boolean",
+          defaultValue: true,
+        },
       ],
       useCreate: asMutationHook(useCreateApprovalPolicyMutation),
+      buildBody: (values) => ({
+        ...values,
+        ...(typeof values.conditions === "string" && values.conditions.trim()
+          ? { conditions: JSON.parse(values.conditions) }
+          : {}),
+      }),
     },
     actions: [
       {

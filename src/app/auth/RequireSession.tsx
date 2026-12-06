@@ -25,7 +25,7 @@ export interface RequireSessionProps {
 export function RequireSession({ children }: RequireSessionProps) {
   const auth = useAppSelector(selectAuth);
   const location = useLocation();
-  const instanceId = auth.selectedInstance?._id ?? "demo";
+  const instanceId = auth.selectedInstance?._id ?? null;
   useSessionRefresh();
 
   if (!auth.token) {
@@ -42,6 +42,15 @@ export function RequireSession({ children }: RequireSessionProps) {
   }
 
   if (isPublicPath(location.pathname)) {
+    if (
+      location.pathname === "/instance-selector" ||
+      location.pathname === "/verify-email"
+    ) {
+      return <>{children}</>;
+    }
+    // A signed-in user with no selected instance must be allowed to stay on
+    // the instance selector; bouncing them back to postAuthDestination would
+    // create an infinite redirect loop.
     const target = postAuthDestination(auth.permissions, instanceId);
     return <Navigate to={target} replace />;
   }

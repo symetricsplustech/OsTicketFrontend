@@ -6,7 +6,7 @@ import { can } from "@services/authorization/permissions";
 import {
   useListCustomersQuery,
   useListCustomerSitesQuery,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import { SiteFormModal } from "./customerForms";
 import { CustomerSitesTable } from "./customerTables";
 import { buttonPrimary, inputClass } from "./ui";

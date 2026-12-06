@@ -14,7 +14,7 @@ import {
   useListIncidentsQuery,
   useUpdateCustomerMutation,
   type Customer,
-} from "@services/tenantadmin";
+} from "@services/organizationadmin";
 import {
   CustomerFormModal,
   ContactFormModal,

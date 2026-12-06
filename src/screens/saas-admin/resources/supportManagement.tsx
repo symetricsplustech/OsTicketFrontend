@@ -27,7 +27,7 @@ import {
   useCreateEscalationRuleMutation,
 } from "@services/saasadmin";
 
-const SECTION = "Support Management";
+const SECTION = "Platform Customer Support";
 
 const TICKET_STATUS = [
   { value: "OPEN", label: "Open" },
@@ -42,7 +42,7 @@ export const SUPPORT_MANAGEMENT_LISTS: ResourceListConfig[] = [
   {
     path: "/saas-admin/support-management/tickets",
     title: "Support Tickets",
-    description: "Platform-level support tickets raised across tenants.",
+    description: "Platform-level support tickets raised across organizations.",
     sectionLabel: SECTION,
     rowId: "ticketId",
     source: { kind: "api", useList: asQueryHook(useListSupportTicketsQuery) },
@@ -91,12 +91,29 @@ export const SUPPORT_MANAGEMENT_LISTS: ResourceListConfig[] = [
       title: "Create Support Ticket",
       fields: [
         { key: "subject", label: "Subject", type: "text", required: true },
-        { key: "requesterName", label: "Requester Name", type: "text" },
-        { key: "requesterEmail", label: "Requester Email", type: "text" },
+        {
+          key: "description",
+          label: "Description",
+          type: "textarea",
+          required: true,
+        },
+        {
+          key: "requesterName",
+          label: "Requester Name",
+          type: "text",
+          required: true,
+        },
+        {
+          key: "requesterEmail",
+          label: "Requester Email",
+          type: "text",
+          required: true,
+        },
         {
           key: "priority",
           label: "Priority",
           type: "select",
+          defaultValue: "NORMAL",
           options: [
             { value: "LOW", label: "Low" },
             { value: "NORMAL", label: "Normal" },
@@ -104,8 +121,35 @@ export const SUPPORT_MANAGEMENT_LISTS: ResourceListConfig[] = [
             { value: "URGENT", label: "Urgent" },
           ],
         },
+        { key: "category", label: "Category", type: "text" },
+        {
+          key: "organizationId",
+          label: "Organization (optional)",
+          type: "select",
+          optionsSource: "organizations",
+        },
+        {
+          key: "queueId",
+          label: "Support Queue (optional)",
+          type: "select",
+          optionsSource: "support-queues",
+        },
+        {
+          key: "tags",
+          label: "Tags (JSON array)",
+          type: "json",
+          jsonShape: "array",
+          allowEmptyJson: true,
+          placeholder: '["onboarding","billing"]',
+        },
       ],
       useCreate: asMutationHook(useCreateSupportTicketMutation),
+      buildBody: (values) => ({
+        ...values,
+        ...(typeof values.tags === "string" && values.tags.trim()
+          ? { tags: JSON.parse(values.tags) }
+          : {}),
+      }),
     },
     actions: [
       {
@@ -204,6 +248,12 @@ export const SUPPORT_MANAGEMENT_LISTS: ResourceListConfig[] = [
         { key: "name", label: "Name", type: "text", required: true },
         { key: "email", label: "Email", type: "text" },
         { key: "description", label: "Description", type: "textarea" },
+        {
+          key: "isDefault",
+          label: "Default Queue",
+          type: "boolean",
+          defaultValue: false,
+        },
       ],
       useCreate: asMutationHook(useCreateSupportQueueMutation),
     },
@@ -236,14 +286,55 @@ export const SUPPORT_MANAGEMENT_LISTS: ResourceListConfig[] = [
       title: "Create Escalation Policy",
       fields: [
         { key: "name", label: "Name", type: "text", required: true },
-        { key: "trigger", label: "Trigger", type: "text" },
+        {
+          key: "slaPolicyId",
+          label: "SLA Policy (optional)",
+          type: "select",
+          optionsSource: "sla-policies",
+        },
+        {
+          key: "trigger",
+          label: "Trigger",
+          type: "select",
+          required: true,
+          options: [
+            { value: "RESPONSE", label: "Response" },
+            { value: "RESOLUTION", label: "Resolution" },
+          ],
+        },
         {
           key: "thresholdMinutes",
           label: "Threshold (minutes)",
           type: "number",
+          required: true,
+          placeholder: "15",
+        },
+        {
+          key: "actions",
+          label: "Actions (JSON)",
+          type: "json",
+          jsonShape: "any",
+          required: true,
+          placeholder: '{"notifyRoles":["support-agent"]}',
+        },
+        {
+          key: "isEnabled",
+          label: "Enabled",
+          type: "boolean",
+          defaultValue: true,
+        },
+        {
+          key: "sortOrder",
+          label: "Sort Order",
+          type: "number",
+          defaultValue: 0,
         },
       ],
       useCreate: asMutationHook(useCreateEscalationRuleMutation),
+      buildBody: (values) => ({
+        ...values,
+        actions: JSON.parse(String(values.actions)),
+      }),
     },
     stats: [
       {

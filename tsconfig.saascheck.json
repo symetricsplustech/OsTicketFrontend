@@ -4,10 +4,12 @@
     "noEmit": true
   },
   "include": [
-    "src/features/platform/home/src/api/**/*.ts",
-    "src/features/platform/home/src/api/**/*.tsx",
-    "src/features/platform/home/src/model/**/*.ts",
-    "src/features/platform/home/src/model/**/*.tsx",
+    "src/screens/saas-admin/**/*.ts",
+    "src/screens/saas-admin/**/*.tsx",
+    "src/services/saasadmin/**/*.ts",
+    "src/navigation/**/*.ts",
+    "src/navigation/**/*.tsx",
     "src/vite-env.d.ts"
-  ]
+  ],
+  "exclude": ["src/e2e", "src/**/__tests__/**", "src/**/*.test.ts", "src/**/*.test.tsx"]
 }
